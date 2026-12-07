@@ -77,6 +77,9 @@ describe('buildQuickPlaceRecord (GPS & Map Pin)', () => {
         photos: [],
         sourceMode: 'gps',
         gpsAccuracyM: 12,
+        createdByUid: 'uid-123',
+        createdByName: 'Anh Khoa',
+        createdByEmail: 'biasol@gmail.com',
       },
       segCollection.features,
       index,
@@ -87,6 +90,9 @@ describe('buildQuickPlaceRecord (GPS & Map Pin)', () => {
       accurateGpsPlace.primarySegmentId,
     );
     expect(accurateGpsPlace.verificationStatus).toBe('field_verified');
+    expect(accurateGpsPlace.createdByUid).toBe('uid-123');
+    expect(accurateGpsPlace.createdByName).toBe('Anh Khoa');
+    expect(accurateGpsPlace.createdByEmail).toBe('biasol@gmail.com');
     expect(accurateGpsPlace.lat).toBeCloseTo(pt[1], 6);
     expect(accurateGpsPlace.lng).toBeCloseTo(pt[0], 6);
 

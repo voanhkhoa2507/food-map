@@ -13,6 +13,7 @@ import {
   Navigation,
   Pencil,
   Tag,
+  User,
   X,
 } from 'lucide-react';
 import { isPlaceOpenNow } from '../lib/discovery';
@@ -209,6 +210,15 @@ export function PlaceDetailPanel({
             <span>Giờ mở cửa: {place.openingHours}</span>
           </div>
         )}
+        <div className="flex items-start gap-2">
+          <User className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone-400" />
+          <span>
+            Người tạo:{' '}
+            <strong className="font-medium text-stone-800">
+              {place.createdByName || place.createdByEmail || 'Chưa ghi nhận'}
+            </strong>
+          </span>
+        </div>
       </div>
 
       {place.shortDesc && (

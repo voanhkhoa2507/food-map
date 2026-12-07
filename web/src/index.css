@@ -23,3 +23,15 @@ body,
   background-color: rgba(255, 255, 255, 0.85) !important;
   backdrop-filter: blur(4px);
 }
+
+.foodmap-hover-popup .maplibregl-popup-content {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 10px;
+}
+
+.foodmap-hover-popup .maplibregl-popup-tip {
+  border-top-color: #ffffff;
+  border-bottom-color: #ffffff;
+}

@@ -139,6 +139,7 @@ export function AdminView({
   const [entranceLat, setEntranceLat] = useState<number | null>(null);
   const [entranceLng, setEntranceLng] = useState<number | null>(null);
   const [primarySegmentId, setPrimarySegmentId] = useState<string>('');
+  const [segmentLockedManually, setSegmentLockedManually] = useState(false);
   const [relationType, setRelationType] =
     useState<SegmentRelationType>('primary_direct');
   const [extraLinks, setExtraLinks] = useState<PlaceSegmentLink[]>([]);
@@ -228,6 +229,7 @@ export function AdminView({
         setLat(mid[1]);
         setLng(mid[0]);
         setPrimarySegmentId(seg.properties.id);
+        setSegmentLockedManually(true);
         setActiveTab('form');
       }
     }
@@ -245,6 +247,7 @@ export function AdminView({
     setEntranceLat(null);
     setEntranceLng(null);
     setPrimarySegmentId('');
+    setSegmentLockedManually(false);
     setRelationType('primary_direct');
     setExtraLinks([]);
     setConfirmFarDistance(false);
@@ -269,6 +272,7 @@ export function AdminView({
     setEntranceLat(p.entranceLat);
     setEntranceLng(p.entranceLng);
     setPrimarySegmentId(p.primarySegmentId);
+    setSegmentLockedManually(true);
     const primLink = p.segmentLinks.find(
       (l) => l.segmentId === p.primarySegmentId,
     );
@@ -294,12 +298,19 @@ export function AdminView({
     return findNearestSegments(lng, lat, segmentCollection.features, 5, 300);
   }, [segmentCollection, lat, lng]);
 
-  // Auto-select closest segment if none selected yet
+  // Auto-select closest segment unless user manually locked a segment or is editing an unchanged place
   useEffect(() => {
-    if (!primarySegmentId && nearestSegments.length > 0 && activeTab === 'form') {
-      setPrimarySegmentId(nearestSegments[0].segment.properties.id);
+    if (
+      !segmentLockedManually &&
+      nearestSegments.length > 0 &&
+      activeTab === 'form'
+    ) {
+      const closestId = nearestSegments[0].segment.properties.id;
+      if (closestId !== primarySegmentId) {
+        setPrimarySegmentId(closestId);
+      }
     }
-  }, [nearestSegments, primarySegmentId, activeTab]);
+  }, [nearestSegments, segmentLockedManually, primarySegmentId, activeTab]);
 
   const primarySegment = useMemo(() => {
     if (!segmentIndex || !primarySegmentId) return null;
@@ -352,6 +363,7 @@ export function AdminView({
     if (parsed) {
       setLat(parsed.lat);
       setLng(parsed.lng);
+      setSegmentLockedManually(false);
       setConfirmFarDistance(false);
     }
   }
@@ -365,6 +377,7 @@ export function AdminView({
       return;
     }
     setPrimarySegmentId(seg.properties.id);
+    setSegmentLockedManually(true);
     setConfirmFarDistance(false);
     setPickMode('place');
   }
@@ -419,7 +432,9 @@ export function AdminView({
       setStatusMessage({
         type: 'ok',
         text: usedLocal
-          ? `Đã nén WebP và lưu tạm ${uploaded.length} ảnh trên trình duyệt (chưa cấu hình Cloudinary cloud).`
+          ? isFirebaseConfigured
+            ? `Đã nén WebP và nhúng trực tiếp ${uploaded.length} ảnh vào dữ liệu Firestore (nên cấu hình Cloudinary Free để tránh giới hạn 1 MB/địa điểm).`
+            : `Đã nén WebP và lưu cục bộ ${uploaded.length} ảnh trên trình duyệt (chưa cấu hình Cloudinary cloud).`
           : `Đã tải ${uploaded.length} ảnh WebP lên Cloudinary thành công.`,
       });
     } catch (err: unknown) {
@@ -538,6 +553,13 @@ export function AdminView({
         personalNote: personalNote.trim(),
         verificationStatus,
         dataSource: dataSource.trim(),
+        createdByUid: existing?.createdByUid ?? authUser?.uid ?? null,
+        createdByName:
+          existing?.createdByName ??
+          authUser?.displayName ??
+          authUser?.email ??
+          'Quản trị viên cục bộ',
+        createdByEmail: existing?.createdByEmail ?? authUser?.email ?? null,
         revisions,
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
@@ -1008,6 +1030,7 @@ export function AdminView({
                       <th className="py-2 pr-3">Loại</th>
                       <th className="py-2 pr-3">Tọa độ</th>
                       <th className="py-2 pr-3">Đoạn đường</th>
+                      <th className="py-2 pr-3">Người tạo</th>
                       <th className="py-2 pr-3">Xác minh</th>
                       <th className="py-2 text-right">Thao tác</th>
                     </tr>
@@ -1038,6 +1061,9 @@ export function AdminView({
                           <td className="py-2.5 pr-3 text-stone-700">
                             {prim?.streetName || 'Chưa đặt tên'} (
                             {Math.round(prim?.distanceM ?? 0)} m)
+                          </td>
+                          <td className="py-2.5 pr-3 text-stone-600">
+                            {p.createdByName || p.createdByEmail || 'Chưa ghi nhận'}
                           </td>
                           <td className="py-2.5 pr-3">
                             <span
@@ -1132,6 +1158,8 @@ export function AdminView({
                               {Math.round(prim?.distanceM ?? 0)} m)
                               {sub.gpsAccuracyM != null &&
                                 ` · GPS ±${sub.gpsAccuracyM} m`}
+                              {draft.createdByName &&
+                                ` · Người gửi: ${draft.createdByName}`}
                             </div>
                           </div>
                           <button
@@ -1662,11 +1690,12 @@ export function AdminView({
                           type="number"
                           step="0.000001"
                           value={lat ?? ''}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             setLat(
                               e.target.value ? Number(e.target.value) : null,
-                            )
-                          }
+                            );
+                            setSegmentLockedManually(false);
+                          }}
                           className="w-full rounded-lg border border-stone-200 bg-white px-2 py-1 font-mono text-xs"
                         />
                       </div>
@@ -1678,11 +1707,12 @@ export function AdminView({
                           type="number"
                           step="0.000001"
                           value={lng ?? ''}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             setLng(
                               e.target.value ? Number(e.target.value) : null,
-                            )
-                          }
+                            );
+                            setSegmentLockedManually(false);
+                          }}
                           className="w-full rounded-lg border border-stone-200 bg-white px-2 py-1 font-mono text-xs"
                         />
                       </div>
@@ -1766,6 +1796,7 @@ export function AdminView({
                               type="button"
                               onClick={() => {
                                 setPrimarySegmentId(segId);
+                                setSegmentLockedManually(true);
                                 setConfirmFarDistance(false);
                               }}
                               className="flex-1 truncate text-left"
@@ -2084,6 +2115,7 @@ export function AdminView({
                   setLat(newLat);
                   setLng(newLng);
                   setCoordPaste(`${newLat}, ${newLng}`);
+                  setSegmentLockedManually(false);
                   setConfirmFarDistance(false);
                 }}
                 onChangeEntranceCoords={(eLat, eLng) => {

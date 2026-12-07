@@ -127,6 +127,9 @@ export interface QuickPlaceInput {
   sourceMode: 'gps' | 'map_pin';
   gpsAccuracyM: number | null;
   preferredSegment?: SegmentFeature | null;
+  createdByUid?: string | null;
+  createdByName?: string | null;
+  createdByEmail?: string | null;
 }
 
 export function buildQuickPlaceRecord(
@@ -203,6 +206,9 @@ export function buildQuickPlaceRecord(
       input.sourceMode === 'gps'
         ? `GPS tại chỗ (±${Math.round(input.gpsAccuracyM ?? 0)} m)`
         : 'Người dùng chấm trên bản đồ',
+    createdByUid: input.createdByUid ?? null,
+    createdByName: input.createdByName?.trim() || null,
+    createdByEmail: input.createdByEmail ?? null,
     revisions: [],
     createdAt: now,
     updatedAt: now,

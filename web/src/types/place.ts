@@ -66,6 +66,9 @@ export interface Place {
   personalNote: string;
   verificationStatus: VerificationStatus;
   dataSource: string;
+  createdByUid?: string | null;
+  createdByName?: string | null;
+  createdByEmail?: string | null;
   revisions: PlaceRevision[];
   createdAt: string;
   updatedAt: string;

@@ -26,6 +26,7 @@ interface HueMapProps {
   isPanelVisible: boolean;
   quickPinActive: boolean;
   quickPinCoords: { lat: number; lng: number } | null;
+  showAllPlaceCards: boolean;
   focusBoundsOverride?: [[number, number], [number, number]] | null;
   onChangeQuickPinCoords: (lat: number, lng: number) => void;
   onSelectSegment: (segment: SegmentFeature) => void;
@@ -78,6 +79,99 @@ function buildPlacesGeoJSON(places: Place[]): GeoJSON.FeatureCollection {
   };
 }
 
+function buildMiniPlaceCardElement(
+  place: Place,
+  interactive: boolean,
+  onClick?: (p: Place) => void,
+): HTMLElement {
+  const cover = place.photos.find((ph) => ph.isCover) ?? place.photos[0] ?? null;
+  const colorHex = PLACE_CATEGORIES[place.category]?.colorHex ?? '#ea580c';
+
+  const card = document.createElement(interactive ? 'button' : 'div');
+  if (interactive) {
+    (card as HTMLButtonElement).type = 'button';
+    card.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      onClick?.(place);
+    });
+  }
+  card.style.pointerEvents = interactive ? 'auto' : 'none';
+  card.style.background = 'rgba(255, 255, 255, 0.96)';
+  card.style.border = '1px solid rgba(214, 211, 209, 0.95)';
+  card.style.borderRadius = '10px';
+  card.style.boxShadow = '0 4px 14px rgba(28, 25, 23, 0.14)';
+  card.style.textAlign = 'left';
+  card.style.cursor = interactive ? 'pointer' : 'default';
+
+  if (cover) {
+    card.style.width = '144px';
+    card.style.padding = '4px';
+
+    const img = document.createElement('img');
+    img.src = cover.thumbUrl || cover.url;
+    img.alt = place.name;
+    img.style.width = '100%';
+    img.style.height = '54px';
+    img.style.objectFit = 'cover';
+    img.style.borderRadius = '6px';
+    img.style.display = 'block';
+    card.appendChild(img);
+
+    const row = document.createElement('div');
+    row.style.display = 'flex';
+    row.style.alignItems = 'center';
+    row.style.gap = '4px';
+    row.style.marginTop = '4px';
+    row.style.padding = '0 2px 1px';
+
+    const dot = document.createElement('span');
+    dot.style.width = '6px';
+    dot.style.height = '6px';
+    dot.style.borderRadius = '9999px';
+    dot.style.backgroundColor = colorHex;
+    dot.style.flexShrink = '0';
+    row.appendChild(dot);
+
+    const title = document.createElement('span');
+    title.textContent = place.name;
+    title.style.fontSize = '11px';
+    title.style.fontWeight = '600';
+    title.style.color = '#1c1917';
+    title.style.whiteSpace = 'nowrap';
+    title.style.overflow = 'hidden';
+    title.style.textOverflow = 'ellipsis';
+    row.appendChild(title);
+
+    card.appendChild(row);
+  } else {
+    card.style.maxWidth = '150px';
+    card.style.padding = '3px 8px';
+    card.style.display = 'flex';
+    card.style.alignItems = 'center';
+    card.style.gap = '5px';
+
+    const dot = document.createElement('span');
+    dot.style.width = '6px';
+    dot.style.height = '6px';
+    dot.style.borderRadius = '9999px';
+    dot.style.backgroundColor = colorHex;
+    dot.style.flexShrink = '0';
+    card.appendChild(dot);
+
+    const title = document.createElement('span');
+    title.textContent = place.name;
+    title.style.fontSize = '11px';
+    title.style.fontWeight = '600';
+    title.style.color = '#1c1917';
+    title.style.whiteSpace = 'nowrap';
+    title.style.overflow = 'hidden';
+    title.style.textOverflow = 'ellipsis';
+    card.appendChild(title);
+  }
+
+  return card;
+}
+
 function buildAccessLineGeoJSON(
   place: Place | null,
   segmentIndex: SegmentIndex | null,
@@ -97,7 +191,7 @@ function buildAccessLineGeoJSON(
         place.lat,
         seg.geometry.coordinates,
       );
-      if (nearest.distanceM > 15) {
+      if (nearest.distanceM > 15 && nearest.distanceM <= 250) {
         anchor = nearest.nearestPoint;
       }
     }
@@ -136,6 +230,7 @@ export function HueMap({
   isPanelVisible,
   quickPinActive,
   quickPinCoords,
+  showAllPlaceCards,
   focusBoundsOverride,
   onChangeQuickPinCoords,
   onSelectSegment,
@@ -145,6 +240,9 @@ export function HueMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const quickPinMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const hoverPopupRef = useRef<maplibregl.Popup | null>(null);
+  const hoveredPopupPlaceIdRef = useRef<string | null>(null);
+  const pinnedMarkersRef = useRef<maplibregl.Marker[]>([]);
   const isStyleReadyRef = useRef(false);
   const hoveredSegIdRef = useRef<string | null>(null);
   const highlightedIdsRef = useRef<string[]>([]);
@@ -199,6 +297,8 @@ export function HueMap({
   hoveredPlaceIdRef.current = hoveredPlaceId;
   const quickPinActiveRef = useRef(quickPinActive);
   quickPinActiveRef.current = quickPinActive;
+  const showAllPlaceCardsRef = useRef(showAllPlaceCards);
+  showAllPlaceCardsRef.current = showAllPlaceCards;
 
   const onChangeQuickPinCoordsRef = useRef(onChangeQuickPinCoords);
   onChangeQuickPinCoordsRef.current = onChangeQuickPinCoords;
@@ -508,7 +608,9 @@ export function HueMap({
         type: 'symbol',
         source: FOCUSED_PLACES_SOURCE_ID,
         layout: {
+          visibility: showAllPlaceCardsRef.current ? 'none' : 'visible',
           'text-field': ['get', 'name'],
+          'text-font': ['Noto Sans Regular'],
           'text-size': 11.5,
           'text-offset': [0, 1.35],
           'text-anchor': 'top',
@@ -559,9 +661,18 @@ export function HueMap({
       installAllLayers(map);
     });
 
+    function hideHoverPopup() {
+      if (hoverPopupRef.current) {
+        hoverPopupRef.current.remove();
+        hoverPopupRef.current = null;
+      }
+      hoveredPopupPlaceIdRef.current = null;
+    }
+
     map.on('mousemove', (e) => {
       if (quickPinActiveRef.current) {
         map.getCanvas().style.cursor = 'crosshair';
+        hideHoverPopup();
         return;
       }
 
@@ -582,9 +693,40 @@ export function HueMap({
             );
             hoveredSegIdRef.current = null;
           }
+
+          // Show mini hover card if not already pinned by "Hiện thông tin"
+          const topHit = hits[0];
+          const isCluster = Boolean(topHit.properties?.cluster_id);
+          if (!isCluster && !showAllPlaceCardsRef.current) {
+            const hitId = String(topHit.properties?.id ?? topHit.id ?? '');
+            const matched = allPlacesMapRef.current.get(hitId);
+            if (matched) {
+              if (hoveredPopupPlaceIdRef.current !== matched.id) {
+                hideHoverPopup();
+                hoveredPopupPlaceIdRef.current = matched.id;
+                const el = buildMiniPlaceCardElement(matched, false);
+                hoverPopupRef.current = new maplibregl.Popup({
+                  closeButton: false,
+                  closeOnClick: false,
+                  anchor: 'bottom',
+                  offset: 12,
+                  className: 'foodmap-hover-popup',
+                })
+                  .setLngLat([matched.lng, matched.lat])
+                  .setDOMContent(el)
+                  .addTo(map);
+              }
+            } else {
+              hideHoverPopup();
+            }
+          } else {
+            hideHoverPopup();
+          }
           return;
         }
       }
+
+      hideHoverPopup();
 
       const idx = segmentIndexRef.current;
       if (!idx || !map.getLayer(HIT_LAYER_ID)) return;
@@ -744,6 +886,9 @@ export function HueMap({
 
     return () => {
       isStyleReadyRef.current = false;
+      hideHoverPopup();
+      for (const m of pinnedMarkersRef.current) m.remove();
+      pinnedMarkersRef.current = [];
       quickPinMarkerRef.current?.remove();
       quickPinMarkerRef.current = null;
       map.remove();
@@ -879,6 +1024,82 @@ export function HueMap({
       duration: 600,
     });
   }, [recenterSignal, city.center, city.default_zoom]);
+
+  // Toggle pinned mini-cards ("Hiện thông tin") across visible viewport places
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    function clearPinnedMarkers() {
+      for (const m of pinnedMarkersRef.current) {
+        m.remove();
+      }
+      pinnedMarkersRef.current = [];
+    }
+
+    if (isStyleReadyRef.current && map.getLayer(FOCUSED_PLACES_LABELS_LAYER_ID)) {
+      map.setLayoutProperty(
+        FOCUSED_PLACES_LABELS_LAYER_ID,
+        'visibility',
+        showAllPlaceCards ? 'none' : 'visible',
+      );
+    }
+
+    if (!showAllPlaceCards || quickPinActive) {
+      clearPinnedMarkers();
+      return;
+    }
+
+    if (hoverPopupRef.current) {
+      hoverPopupRef.current.remove();
+      hoverPopupRef.current = null;
+      hoveredPopupPlaceIdRef.current = null;
+    }
+
+    function syncPinnedMarkers() {
+      if (!map) return;
+      clearPinnedMarkers();
+      const bounds = map.getBounds();
+      const center = map.getCenter();
+
+      // Merge unique places (focused first, then visiblePlaces) inside viewport
+      const dedup = new Map<string, Place>();
+      for (const p of focusedPlaces) dedup.set(p.id, p);
+      for (const p of visiblePlaces) {
+        if (!dedup.has(p.id)) dedup.set(p.id, p);
+      }
+
+      const inView = Array.from(dedup.values()).filter((p) =>
+        bounds.contains([p.lng, p.lat]),
+      );
+      inView.sort((a, b) => {
+        const da = (a.lng - center.lng) ** 2 + (a.lat - center.lat) ** 2;
+        const db = (b.lng - center.lng) ** 2 + (b.lat - center.lat) ** 2;
+        return da - db;
+      });
+
+      const capped = inView.slice(0, 40);
+      pinnedMarkersRef.current = capped.map((p) => {
+        const el = buildMiniPlaceCardElement(p, true, (picked) =>
+          onSelectPlaceRef.current(picked),
+        );
+        return new maplibregl.Marker({
+          element: el,
+          anchor: 'bottom',
+          offset: [0, -11],
+        })
+          .setLngLat([p.lng, p.lat])
+          .addTo(map);
+      });
+    }
+
+    syncPinnedMarkers();
+    map.on('moveend', syncPinnedMarkers);
+    return () => {
+      map.off('moveend', syncPinnedMarkers);
+      clearPinnedMarkers();
+    };
+  }, [showAllPlaceCards, quickPinActive, visiblePlaces, focusedPlaces]);
 
   return (
     <div

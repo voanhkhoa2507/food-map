@@ -30,6 +30,12 @@ export interface QuickAddInitialLocation {
   gpsAccuracyM: number | null;
 }
 
+export interface QuickAddUser {
+  uid: string;
+  displayName: string | null;
+  email: string | null;
+}
+
 interface QuickAddPlaceModalProps {
   isOpen: boolean;
   city: CityConfig;
@@ -37,6 +43,7 @@ interface QuickAddPlaceModalProps {
   segmentIndex: SegmentIndex | null;
   streetOverrides: Record<string, StreetOverride>;
   isAdminLoggedIn: boolean;
+  currentUser: QuickAddUser | null;
   initialLocation: QuickAddInitialLocation | null;
   onStartMapPin: () => void;
   onSuccess: (createdPlace: Place | null, message: string) => Promise<void>;
@@ -57,6 +64,7 @@ export function QuickAddPlaceModal({
   segmentIndex,
   streetOverrides,
   isAdminLoggedIn,
+  currentUser,
   initialLocation,
   onStartMapPin,
   onSuccess,
@@ -73,6 +81,7 @@ export function QuickAddPlaceModal({
   const [priceRange, setPriceRange] = useState('');
   const [openingHours, setOpeningHours] = useState('');
   const [shortDesc, setShortDesc] = useState('');
+  const [creatorName, setCreatorName] = useState('');
   const [photos, setPhotos] = useState<PlacePhoto[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -82,6 +91,9 @@ export function QuickAddPlaceModal({
     if (!isOpen) return;
     setError(null);
     setGpsError(null);
+    if (!creatorName && currentUser) {
+      setCreatorName(currentUser.displayName || currentUser.email || '');
+    }
     if (initialLocation) {
       setLocation(initialLocation);
       setStep('form');
@@ -89,7 +101,7 @@ export function QuickAddPlaceModal({
       setLocation(null);
       setStep('choose');
     }
-  }, [isOpen, initialLocation]);
+  }, [isOpen, initialLocation, currentUser, creatorName]);
 
   const nearestMatch = useMemo(() => {
     if (!location || !segmentCollection) return null;
@@ -200,6 +212,13 @@ export function QuickAddPlaceModal({
           sourceMode: location.sourceMode,
           gpsAccuracyM: location.gpsAccuracyM,
           preferredSegment: nearestMatch?.segment ?? null,
+          createdByUid: currentUser?.uid ?? null,
+          createdByName:
+            creatorName.trim() ||
+            currentUser?.displayName ||
+            currentUser?.email ||
+            (isFirebaseConfigured ? 'Khách đóng góp' : 'Người dùng cục bộ'),
+          createdByEmail: currentUser?.email ?? null,
         },
         segmentCollection.features,
         segmentIndex,
@@ -470,6 +489,23 @@ export function QuickAddPlaceModal({
                   className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-xs focus:border-orange-600 focus:outline-none"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-stone-700">
+                Tên người tạo / đóng góp
+              </label>
+              <input
+                type="text"
+                value={creatorName}
+                onChange={(e) => setCreatorName(e.target.value)}
+                placeholder={
+                  currentUser?.displayName ||
+                  currentUser?.email ||
+                  'VD: Anh Khoa (không bắt buộc)'
+                }
+                className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-xs focus:border-orange-600 focus:outline-none"
+              />
             </div>
 
             <div>

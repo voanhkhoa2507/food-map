@@ -4,6 +4,8 @@ import {
   CheckCircle2,
   Clock,
   Compass,
+  Eye,
+  EyeOff,
   Heart,
   Layers,
   Loader2,
@@ -21,6 +23,7 @@ import { PlaceDetailPanel } from './components/PlaceDetailPanel';
 import {
   QuickAddPlaceModal,
   type QuickAddInitialLocation,
+  type QuickAddUser,
 } from './components/QuickAddPlaceModal';
 import { SearchBar } from './components/SearchBar';
 import { SelectionPanel } from './components/SelectionPanel';
@@ -73,6 +76,8 @@ export function App() {
     loadUserFlags(),
   );
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
+  const [currentUser, setCurrentUser] = useState<QuickAddUser | null>(null);
+  const [showAllPlaceCards, setShowAllPlaceCards] = useState(false);
 
   const [selection, setSelection] = useState<SelectionState | null>(null);
   const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
@@ -127,7 +132,18 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    return subscribeAdminAuth((u) => setIsAdminLoggedIn(Boolean(u)));
+    return subscribeAdminAuth((u) => {
+      setIsAdminLoggedIn(Boolean(u));
+      setCurrentUser(
+        u
+          ? {
+              uid: u.uid,
+              displayName: u.displayName,
+              email: u.email,
+            }
+          : null,
+      );
+    });
   }, []);
 
   const isAdminRoute = routeHash.startsWith('#/admin');
@@ -468,6 +484,7 @@ export function App() {
           isPanelVisible={hasPanel}
           quickPinActive={quickPinActive}
           quickPinCoords={quickPinCoords}
+          showAllPlaceCards={showAllPlaceCards}
           focusBoundsOverride={focusBoundsOverride}
           onChangeQuickPinCoords={(lat, lng) =>
             setQuickPinCoords({ lat, lng })
@@ -601,6 +618,24 @@ export function App() {
                   <Navigation className="h-3.5 w-3.5 text-orange-600" />
                 )}
                 <span className="hidden md:inline">Quanh đây</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowAllPlaceCards((v) => !v)}
+                className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium shadow-md backdrop-blur-md transition ${
+                  showAllPlaceCards
+                    ? 'border-orange-600 bg-orange-700 text-white'
+                    : 'border-stone-200/90 bg-white/95 text-stone-700 hover:bg-stone-50'
+                }`}
+                title="Giữ tên và ảnh địa điểm hiển thị sẵn trên bản đồ"
+              >
+                {showAllPlaceCards ? (
+                  <Eye className="h-3.5 w-3.5" />
+                ) : (
+                  <EyeOff className="h-3.5 w-3.5 text-stone-500" />
+                )}
+                <span>Hiện thông tin</span>
               </button>
 
               <button
@@ -825,6 +860,7 @@ export function App() {
           segmentIndex={segmentIndex}
           streetOverrides={streetOverrides}
           isAdminLoggedIn={isAdminLoggedIn}
+          currentUser={currentUser}
           initialLocation={quickAddInitialLoc}
           onStartMapPin={() => {
             setQuickAddOpen(false);
