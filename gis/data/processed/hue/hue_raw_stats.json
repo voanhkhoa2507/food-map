@@ -1,0 +1,71 @@
+{
+  "city_id": "hue",
+  "bbox": [
+    107.53,
+    16.425,
+    107.645,
+    16.505
+  ],
+  "raw_highway_counts": {
+    "residential": 4228,
+    "tertiary": 183,
+    "trunk": 23,
+    "secondary": 174,
+    "service": 2452,
+    "footway": 974,
+    "primary": 95,
+    "construction": 12,
+    "pedestrian": 6,
+    "cycleway": 8,
+    "unclassified": 55,
+    "path": 62,
+    "track": 88,
+    "primary_link": 53,
+    "steps": 85,
+    "secondary_link": 30,
+    "tertiary_link": 31,
+    "trunk_link": 7,
+    "motorway": 2,
+    "living_street": 10,
+    "corridor": 1
+  },
+  "raw_highway_named_counts": {
+    "residential": 803,
+    "tertiary": 155,
+    "trunk": 23,
+    "secondary": 163,
+    "service": 131,
+    "primary": 94,
+    "footway": 20,
+    "construction": 4,
+    "pedestrian": 5,
+    "unclassified": 7,
+    "primary_link": 3,
+    "motorway": 2
+  },
+  "interactive_way_count": 5882,
+  "excluded_way_count": 2697,
+  "total_segments": 12322,
+  "total_streets": 815,
+  "dual_carriageway_groups": 265,
+  "poi_stats": {
+    "total": 846,
+    "with_name": 610,
+    "with_addr_street": 296,
+    "with_addr_housenumber": 270,
+    "with_opening_hours": 175,
+    "by_type": {
+      "amenity:restaurant": 329,
+      "amenity:cafe": 274,
+      "amenity:bar": 28,
+      "tourism:attraction": 61,
+      "amenity:fast_food": 81,
+      "tourism:museum": 14,
+      "tourism:artwork": 43,
+      "tourism:viewpoint": 10,
+      "amenity:pub": 3,
+      "amenity:ice_cream": 1,
+      "tourism:gallery": 2
+    }
+  }
+}

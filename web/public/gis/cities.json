@@ -1,0 +1,19 @@
+[
+  {
+    "id": "hue",
+    "name": "Thành phố Huế",
+    "center": [
+      107.5896,
+      16.4674
+    ],
+    "default_zoom": 14,
+    "bbox": [
+      107.53,
+      16.425,
+      107.645,
+      16.505
+    ],
+    "segments_count": 12322,
+    "streets_count": 815
+  }
+]

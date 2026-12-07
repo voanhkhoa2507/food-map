@@ -1,0 +1,477 @@
+{
+  "city_id": "hue",
+  "city_name": "Thành phố Huế",
+  "bbox": [
+    107.53,
+    16.425,
+    107.645,
+    16.505
+  ],
+  "raw_highway_total": 8579,
+  "interactive_ways": 5882,
+  "excluded_ways": 2697,
+  "total_segments": 12322,
+  "named_segments": 5168,
+  "named_segments_pct": 41.9,
+  "total_unique_streets": 815,
+  "dual_carriageway_groups": 265,
+  "length_distribution_m": {
+    "min": 0.68,
+    "p10": 21.33,
+    "median": 64.19,
+    "p90": 184.66,
+    "max": 2003.76,
+    "lt_25m_count": 1536,
+    "lt_25m_pct": 12.5,
+    "lt_10m_count": 390
+  },
+  "highway_breakdown": [
+    {
+      "highway_class": "residential",
+      "segments": 8949,
+      "named": 3029,
+      "named_pct": 33.8,
+      "median_length_m": 65.8
+    },
+    {
+      "highway_class": "service",
+      "segments": 987,
+      "named": 131,
+      "named_pct": 13.3,
+      "median_length_m": 45.1
+    },
+    {
+      "highway_class": "tertiary",
+      "segments": 905,
+      "named": 819,
+      "named_pct": 90.5,
+      "median_length_m": 73.4
+    },
+    {
+      "highway_class": "secondary",
+      "segments": 683,
+      "named": 637,
+      "named_pct": 93.3,
+      "median_length_m": 76.0
+    },
+    {
+      "highway_class": "primary",
+      "segments": 434,
+      "named": 429,
+      "named_pct": 98.8,
+      "median_length_m": 95.2
+    },
+    {
+      "highway_class": "unclassified",
+      "segments": 120,
+      "named": 17,
+      "named_pct": 14.2,
+      "median_length_m": 84.7
+    },
+    {
+      "highway_class": "trunk",
+      "segments": 95,
+      "named": 95,
+      "named_pct": 100.0,
+      "median_length_m": 55.7
+    },
+    {
+      "highway_class": "primary_link",
+      "segments": 64,
+      "named": 6,
+      "named_pct": 9.4,
+      "median_length_m": 13.4
+    },
+    {
+      "highway_class": "secondary_link",
+      "segments": 31,
+      "named": 0,
+      "named_pct": 0.0,
+      "median_length_m": 36.5
+    },
+    {
+      "highway_class": "tertiary_link",
+      "segments": 31,
+      "named": 0,
+      "named_pct": 0.0,
+      "median_length_m": 13.3
+    },
+    {
+      "highway_class": "living_street",
+      "segments": 10,
+      "named": 0,
+      "named_pct": 0.0,
+      "median_length_m": 55.6
+    },
+    {
+      "highway_class": "trunk_link",
+      "segments": 7,
+      "named": 0,
+      "named_pct": 0.0,
+      "median_length_m": 11.1
+    },
+    {
+      "highway_class": "pedestrian",
+      "segments": 6,
+      "named": 5,
+      "named_pct": 83.3,
+      "median_length_m": 210.4
+    }
+  ],
+  "audit_zones": [
+    {
+      "id": "kinh_thanh_dai_noi",
+      "name": "Kinh thành & Đại Nội",
+      "focus": "Kiểm tra tách biệt đường giao thông vs lối đi bộ (footway) trong di tích",
+      "segments": 1125,
+      "named_segments": 582,
+      "named_pct": 51.7,
+      "service_alley_segments": 336,
+      "dual_carriageway_segments": 33,
+      "median_length_m": 57.71
+    },
+    {
+      "id": "trung_tam_nam_song_huong",
+      "name": "Trung tâm phía Nam sông Hương",
+      "focus": "Kiểm tra gộp đường đôi (Lê Lợi, Hùng Vương, Hà Nội) và mật độ giao lộ",
+      "segments": 598,
+      "named_segments": 413,
+      "named_pct": 69.1,
+      "service_alley_segments": 118,
+      "dual_carriageway_segments": 59,
+      "median_length_m": 71.16
+    },
+    {
+      "id": "cau_truong_tien",
+      "name": "Xung quanh cầu Trường Tiền",
+      "focus": "Kiểm tra giao cắt cầu, đường ven sông và ngã ba đầu cầu",
+      "segments": 115,
+      "named_segments": 90,
+      "named_pct": 78.3,
+      "service_alley_segments": 19,
+      "dual_carriageway_segments": 16,
+      "median_length_m": 104.71
+    },
+    {
+      "id": "tuyen_an_uong_cafe",
+      "name": "Khu phố ăn uống & cà phê (Phố Tây / Nguyễn Công Trứ)",
+      "focus": "Kiểm tra mật độ đoạn ngắn và chuẩn hóa tên đường phố ẩm thực",
+      "segments": 309,
+      "named_segments": 229,
+      "named_pct": 74.1,
+      "service_alley_segments": 56,
+      "dual_carriageway_segments": 29,
+      "median_length_m": 70.68
+    },
+    {
+      "id": "duong_nho_kiet_hem",
+      "name": "Đường nhỏ & kiệt/hẻm (Chi Lăng / Bạch Đằng & Phan Bội Châu)",
+      "focus": "Đo tỷ lệ kiệt thiếu tên và đường residential/alley không tên",
+      "segments": 387,
+      "named_segments": 242,
+      "named_pct": 62.5,
+      "service_alley_segments": 57,
+      "dual_carriageway_segments": 17,
+      "median_length_m": 74.15
+    }
+  ],
+  "key_streets": [
+    {
+      "street": "Lê Lợi",
+      "raw_osm_ways": 4,
+      "segments": 18,
+      "total_length_m": 2412.4,
+      "median_length_m": 119.9,
+      "dual_groups": 0,
+      "osm_name_variants": [
+        "Lê Lợi"
+      ]
+    },
+    {
+      "street": "Hùng Vương",
+      "raw_osm_ways": 11,
+      "segments": 26,
+      "total_length_m": 3278.9,
+      "median_length_m": 108.4,
+      "dual_groups": 6,
+      "osm_name_variants": [
+        "Hùng Vương"
+      ]
+    },
+    {
+      "street": "Nguyễn Huệ",
+      "raw_osm_ways": 2,
+      "segments": 18,
+      "total_length_m": 2059.9,
+      "median_length_m": 96.0,
+      "dual_groups": 0,
+      "osm_name_variants": [
+        "Nguyễn Huệ"
+      ]
+    },
+    {
+      "street": "Hà Nội",
+      "raw_osm_ways": 3,
+      "segments": 15,
+      "total_length_m": 1750.4,
+      "median_length_m": 81.9,
+      "dual_groups": 5,
+      "osm_name_variants": [
+        "Hà Nội"
+      ]
+    },
+    {
+      "street": "Trần Hưng Đạo",
+      "raw_osm_ways": 7,
+      "segments": 15,
+      "total_length_m": 1839.0,
+      "median_length_m": 101.3,
+      "dual_groups": 4,
+      "osm_name_variants": [
+        "Trần Hưng Đạo"
+      ]
+    },
+    {
+      "street": "Đinh Tiên Hoàng",
+      "raw_osm_ways": 8,
+      "segments": 27,
+      "total_length_m": 2427.5,
+      "median_length_m": 64.2,
+      "dual_groups": 0,
+      "osm_name_variants": [
+        "Đinh Tiên Hoàng"
+      ]
+    },
+    {
+      "street": "Mai Thúc Loan",
+      "raw_osm_ways": 4,
+      "segments": 10,
+      "total_length_m": 793.7,
+      "median_length_m": 70.1,
+      "dual_groups": 0,
+      "osm_name_variants": [
+        "Mai Thúc Loan"
+      ]
+    },
+    {
+      "street": "Phạm Ngũ Lão",
+      "raw_osm_ways": 1,
+      "segments": 1,
+      "total_length_m": 214.9,
+      "median_length_m": 214.9,
+      "dual_groups": 0,
+      "osm_name_variants": [
+        "Phạm Ngũ Lão"
+      ]
+    },
+    {
+      "street": "Võ Thị Sáu",
+      "raw_osm_ways": 1,
+      "segments": 3,
+      "total_length_m": 483.4,
+      "median_length_m": 114.8,
+      "dual_groups": 0,
+      "osm_name_variants": [
+        "Võ Thị Sáu"
+      ]
+    },
+    {
+      "street": "Nguyễn Công Trứ",
+      "raw_osm_ways": 1,
+      "segments": 5,
+      "total_length_m": 488.0,
+      "median_length_m": 86.9,
+      "dual_groups": 0,
+      "osm_name_variants": [
+        "Nguyễn Công Trứ"
+      ]
+    },
+    {
+      "street": "Chi Lăng",
+      "raw_osm_ways": 2,
+      "segments": 38,
+      "total_length_m": 2844.0,
+      "median_length_m": 56.1,
+      "dual_groups": 0,
+      "osm_name_variants": [
+        "Chi Lăng"
+      ]
+    },
+    {
+      "street": "Bạch Đằng",
+      "raw_osm_ways": 4,
+      "segments": 16,
+      "total_length_m": 2121.1,
+      "median_length_m": 103.1,
+      "dual_groups": 0,
+      "osm_name_variants": [
+        "Bạch Đằng"
+      ]
+    },
+    {
+      "street": "Phan Bội Châu",
+      "raw_osm_ways": 4,
+      "segments": 29,
+      "total_length_m": 2443.8,
+      "median_length_m": 63.6,
+      "dual_groups": 0,
+      "osm_name_variants": [
+        "Phan Bội Châu"
+      ]
+    },
+    {
+      "street": "Bùi Thị Xuân",
+      "raw_osm_ways": 9,
+      "segments": 45,
+      "total_length_m": 4353.0,
+      "median_length_m": 74.4,
+      "dual_groups": 1,
+      "osm_name_variants": [
+        "Bùi Thị Xuân"
+      ]
+    }
+  ],
+  "naming_variant_streets_count": 10,
+  "naming_variant_examples": [
+    {
+      "id": "c51cc5ef-d1d5-5ff3-abf2-b93c70067b82",
+      "city_id": "hue",
+      "name": "Lê Quang Quận",
+      "display_variants": [
+        "Lê Quang Quận",
+        "đường Lê Quang Quận"
+      ],
+      "normalized_name": "le quang quan",
+      "segment_count": 14,
+      "total_length_m": 1413.68
+    },
+    {
+      "id": "f08b9958-9d16-569e-ae63-21c47d643fc4",
+      "city_id": "hue",
+      "name": "Minh Mạng",
+      "display_variants": [
+        "Minh Mạng",
+        "Đường Minh Mạng"
+      ],
+      "normalized_name": "minh mang",
+      "segment_count": 17,
+      "total_length_m": 1518.87
+    },
+    {
+      "id": "ac1883b2-88a4-5457-8c75-5a33608dd679",
+      "city_id": "hue",
+      "name": "Nam Giao",
+      "display_variants": [
+        "Đường Nam Giao",
+        "Nam Giao"
+      ],
+      "normalized_name": "nam giao",
+      "segment_count": 4,
+      "total_length_m": 826.42
+    },
+    {
+      "id": "4726ab89-719b-5229-88f1-71cc275cb675",
+      "city_id": "hue",
+      "name": "Nguyễn Hữu Cảnh",
+      "display_variants": [
+        "Đường Nguyễn Hữu Cảnh",
+        "Nguyễn Hữu Cảnh"
+      ],
+      "normalized_name": "nguyen huu canh",
+      "segment_count": 10,
+      "total_length_m": 1376.73
+    },
+    {
+      "id": "e20aa4e6-b6f4-567c-a15b-81b6cce9c739",
+      "city_id": "hue",
+      "name": "Nguyễn Phúc Chu",
+      "display_variants": [
+        "Đường Nguyễn Phúc Chu",
+        "đường Nguyễn Phúc Chu"
+      ],
+      "normalized_name": "nguyen phuc chu",
+      "segment_count": 8,
+      "total_length_m": 1270.28
+    },
+    {
+      "id": "03d1533d-51f7-5c8c-b5fd-476288fb8736",
+      "city_id": "hue",
+      "name": "Nguyễn Trãi",
+      "display_variants": [
+        "Đường Nguyễn Trãi",
+        "Nguyễn Trãi"
+      ],
+      "normalized_name": "nguyen trai",
+      "segment_count": 35,
+      "total_length_m": 2498.37
+    },
+    {
+      "id": "827f728b-55c4-504f-abfc-168d68531c3c",
+      "city_id": "hue",
+      "name": "Phùng Khắc Khoan",
+      "display_variants": [
+        "Đường Phùng Khắc Khoan",
+        "Phùng Khắc Khoan"
+      ],
+      "normalized_name": "phung khac khoan",
+      "segment_count": 22,
+      "total_length_m": 1229.61
+    },
+    {
+      "id": "a352a6f4-a444-5633-9732-5ea9d4af49e2",
+      "city_id": "hue",
+      "name": "Số 8",
+      "display_variants": [
+        "Đường Số 8",
+        "Đường số 8"
+      ],
+      "normalized_name": "so 8",
+      "segment_count": 17,
+      "total_length_m": 1061.09
+    },
+    {
+      "id": "927d004c-a67a-5943-8a55-e5338a75b31d",
+      "city_id": "hue",
+      "name": "Trần Quý Khoáng",
+      "display_variants": [
+        "Trần Quý Khoáng",
+        "Tràn Quý Khoáng"
+      ],
+      "normalized_name": "tran quy khoang",
+      "segment_count": 31,
+      "total_length_m": 2989.91
+    },
+    {
+      "id": "e43f0daf-b97e-5711-b610-74b21b492fb3",
+      "city_id": "hue",
+      "name": "Trưng Nữ Vương",
+      "display_variants": [
+        "Đường Trưng Nữ Vương",
+        "Trưng Nữ Vương"
+      ],
+      "normalized_name": "trung nu vuong",
+      "segment_count": 40,
+      "total_length_m": 5870.68
+    }
+  ],
+  "poi_stats": {
+    "total": 846,
+    "with_name": 610,
+    "with_addr_street": 296,
+    "with_addr_housenumber": 270,
+    "with_opening_hours": 175,
+    "by_type": {
+      "amenity:restaurant": 329,
+      "amenity:cafe": 274,
+      "amenity:bar": 28,
+      "tourism:attraction": 61,
+      "amenity:fast_food": 81,
+      "tourism:museum": 14,
+      "tourism:artwork": 43,
+      "tourism:viewpoint": 10,
+      "amenity:pub": 3,
+      "amenity:ice_cream": 1,
+      "tourism:gallery": 2
+    }
+  }
+}

@@ -1,0 +1,17 @@
+# Python / GIS
+gis/.venv/
+gis/data/raw/
+__pycache__/
+*.py[cod]
+
+# Node / Web
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+
+# SQLite WAL files
+*.db-wal
+*.db-shm

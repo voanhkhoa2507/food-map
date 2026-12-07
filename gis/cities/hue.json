@@ -1,0 +1,61 @@
+{
+  "id": "hue",
+  "name": "Thành phố Huế",
+  "country": "VN",
+  "center": [107.5896, 16.4674],
+  "default_zoom": 14,
+  "bbox": [107.530, 16.425, 107.645, 16.505],
+  "pbf_url": "https://download.geofabrik.de/asia/vietnam-latest.osm.pbf",
+  "pbf_filename": "vietnam-latest.osm.pbf",
+  "audit_zones": [
+    {
+      "id": "kinh_thanh_dai_noi",
+      "name": "Kinh thành & Đại Nội",
+      "bboxes": [[107.567, 16.463, 107.590, 16.481]],
+      "focus": "Kiểm tra tách biệt đường giao thông vs lối đi bộ (footway) trong di tích"
+    },
+    {
+      "id": "trung_tam_nam_song_huong",
+      "name": "Trung tâm phía Nam sông Hương",
+      "bboxes": [[107.582, 16.456, 107.603, 16.469]],
+      "focus": "Kiểm tra gộp đường đôi (Lê Lợi, Hùng Vương, Hà Nội) và mật độ giao lộ"
+    },
+    {
+      "id": "cau_truong_tien",
+      "name": "Xung quanh cầu Trường Tiền",
+      "bboxes": [[107.585, 16.465, 107.596, 16.474]],
+      "focus": "Kiểm tra giao cắt cầu, đường ven sông và ngã ba đầu cầu"
+    },
+    {
+      "id": "tuyen_an_uong_cafe",
+      "name": "Khu phố ăn uống & cà phê (Phố Tây / Nguyễn Công Trứ)",
+      "bboxes": [[107.590, 16.462, 107.603, 16.472]],
+      "focus": "Kiểm tra mật độ đoạn ngắn và chuẩn hóa tên đường phố ẩm thực"
+    },
+    {
+      "id": "duong_nho_kiet_hem",
+      "name": "Đường nhỏ & kiệt/hẻm (Chi Lăng / Bạch Đằng & Phan Bội Châu)",
+      "bboxes": [
+        [107.592, 16.472, 107.603, 16.480],
+        [107.580, 16.453, 107.591, 16.462]
+      ],
+      "focus": "Đo tỷ lệ kiệt thiếu tên và đường residential/alley không tên"
+    }
+  ],
+  "key_streets": [
+    "Lê Lợi",
+    "Hùng Vương",
+    "Nguyễn Huệ",
+    "Hà Nội",
+    "Trần Hưng Đạo",
+    "Đinh Tiên Hoàng",
+    "Mai Thúc Loan",
+    "Phạm Ngũ Lão",
+    "Võ Thị Sáu",
+    "Nguyễn Công Trứ",
+    "Chi Lăng",
+    "Bạch Đằng",
+    "Phan Bội Châu",
+    "Bùi Thị Xuân"
+  ]
+}
