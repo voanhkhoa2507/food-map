@@ -68,12 +68,12 @@ export function PlaceDetailPanel({
           <button
             type="button"
             onClick={() => setLightboxOpen(true)}
-            className="group relative block aspect-[16/10] w-full overflow-hidden rounded-xl bg-stone-100"
+            className="group relative flex max-h-72 w-full items-center justify-center overflow-hidden rounded-xl bg-stone-100"
           >
             <img
               src={activePhoto.url}
               alt={activePhoto.caption || place.name}
-              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+              className="max-h-72 w-full object-contain transition duration-300 group-hover:scale-[1.02]"
             />
             <span className="absolute bottom-2 left-2 rounded-md bg-stone-900/70 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
               {PHOTO_TYPE_LABELS[activePhoto.type]}

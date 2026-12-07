@@ -104,17 +104,41 @@ function buildMiniPlaceCardElement(
   card.style.cursor = interactive ? 'pointer' : 'default';
 
   if (cover) {
-    card.style.width = '144px';
+    card.style.width = '136px';
     card.style.padding = '4px';
 
     const img = document.createElement('img');
     img.src = cover.thumbUrl || cover.url;
     img.alt = place.name;
     img.style.width = '100%';
-    img.style.height = '54px';
+    img.style.height = '68px';
     img.style.objectFit = 'cover';
     img.style.borderRadius = '6px';
     img.style.display = 'block';
+
+    const applyAspectSizing = () => {
+      if (!img.naturalWidth || !img.naturalHeight) return;
+      const ratio = img.naturalWidth / img.naturalHeight;
+      if (ratio < 0.9) {
+        // Ảnh dọc (portrait)
+        card.style.width = '98px';
+        img.style.height = '106px';
+      } else if (ratio <= 1.1) {
+        // Ảnh vuông
+        card.style.width = '108px';
+        img.style.height = '92px';
+      } else {
+        // Ảnh ngang (landscape)
+        card.style.width = '136px';
+        img.style.height = '70px';
+      }
+    };
+
+    img.onload = applyAspectSizing;
+    if (img.complete && img.naturalWidth > 0) {
+      applyAspectSizing();
+    }
+
     card.appendChild(img);
 
     const row = document.createElement('div');

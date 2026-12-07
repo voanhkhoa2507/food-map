@@ -160,11 +160,11 @@ export interface UploadedPhotoResult {
 }
 
 function buildCloudinaryThumbUrl(secureUrl: string): string {
-  // Insert Cloudinary auto-format/crop thumbnail transform right after /upload/
+  // Insert Cloudinary auto-format thumbnail preserving original portrait/landscape aspect ratio
   const marker = '/upload/';
   const idx = secureUrl.indexOf(marker);
   if (idx === -1) return secureUrl;
-  return `${secureUrl.slice(0, idx + marker.length)}c_fill,w_480,h_320,q_auto,f_auto/${secureUrl.slice(
+  return `${secureUrl.slice(0, idx + marker.length)}c_limit,w_480,h_480,q_auto,f_auto/${secureUrl.slice(
     idx + marker.length,
   )}`;
 }
