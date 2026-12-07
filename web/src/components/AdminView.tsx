@@ -664,16 +664,39 @@ export function AdminView({
           <div className="flex items-center gap-2 text-orange-700">
             <KeyRound className="h-5 w-5" />
             <h1 className="text-lg font-semibold text-stone-900">
-              Đăng nhập Quản trị (Firebase Auth)
+              Đăng nhập Quản trị dữ liệu
             </h1>
           </div>
           <p className="mt-1 text-xs text-stone-500">
-            Chỉ tài khoản có UID được cấp quyền trong <code>firestore.rules</code>{' '}
-            mới có thể lưu thay đổi lên cơ sở dữ liệu.
+            Đăng nhập bằng tài khoản Google (Gmail) hoặc Email đã đăng ký để thêm,
+            sửa, xóa và duyệt địa điểm trên bản đồ.
           </p>
 
+          <button
+            type="button"
+            onClick={async () => {
+              setAuthError(null);
+              try {
+                await signInAdminWithGoogle();
+              } catch (err: unknown) {
+                setAuthError(
+                  err instanceof Error
+                    ? err.message
+                    : 'Đăng nhập Google thất bại.',
+                );
+              }
+            }}
+            className="mt-4 w-full rounded-xl bg-orange-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-orange-800"
+          >
+            Đăng nhập nhanh bằng Google (Gmail)
+          </button>
+
+          <div className="my-3 text-center text-xs text-stone-400">
+            hoặc dùng Email / Mật khẩu
+          </div>
+
           <form
-            className="mt-4 space-y-3"
+            className="space-y-3"
             onSubmit={async (e) => {
               e.preventDefault();
               setAuthError(null);
@@ -691,7 +714,7 @@ export function AdminView({
               required
               value={loginEmail}
               onChange={(e) => setLoginEmail(e.target.value)}
-              placeholder="Email quản trị"
+              placeholder="Email"
               className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm focus:border-orange-600 focus:outline-none"
             />
             <input
@@ -709,32 +732,11 @@ export function AdminView({
             )}
             <button
               type="submit"
-              className="w-full rounded-xl bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800"
+              className="w-full rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50"
             >
               Đăng nhập bằng Email
             </button>
           </form>
-
-          <div className="my-3 text-center text-xs text-stone-400">hoặc</div>
-
-          <button
-            type="button"
-            onClick={async () => {
-              setAuthError(null);
-              try {
-                await signInAdminWithGoogle();
-              } catch (err: unknown) {
-                setAuthError(
-                  err instanceof Error
-                    ? err.message
-                    : 'Đăng nhập Google thất bại.',
-                );
-              }
-            }}
-            className="w-full rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50"
-          >
-            Tiếp tục với Google
-          </button>
         </div>
       </div>
     );
