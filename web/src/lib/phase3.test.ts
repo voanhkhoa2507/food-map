@@ -218,6 +218,14 @@ describe('Telegram alert formatter & admin bootstrap roles', () => {
     expect(textPending).toContain('Chè Hẻm Huế');
     expect(textPending).toContain('Khách Huế');
     expect(textPending).toContain('±18 m');
+    expect(textPending).toContain('https://www.google.com/maps?q=');
+
+    const textTest = formatTelegramAlertText({
+      eventType: 'test',
+      place: sample,
+    });
+    expect(textTest).toContain('KIỂM TRA');
+    expect(textTest).toContain('https://www.google.com/maps?q=');
 
     expect(normalizeAdminEmail('  AnhKhoa250725@GMAIL.COM ')).toBe(
       'anhkhoa250725@gmail.com',

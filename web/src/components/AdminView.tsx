@@ -3,6 +3,7 @@ import type { User } from 'firebase/auth';
 import {
   AlertTriangle,
   ArrowLeft,
+  Bell,
   Check,
   Copy,
   Download,
@@ -33,7 +34,11 @@ import {
   type SegmentIndex,
 } from '../lib/geo';
 import { isCloudinaryConfigured, uploadPlacePhoto } from '../lib/imageUpload';
-import { notifyNewPlaceEvent } from '../lib/notifications';
+import {
+  isTelegramWebhookConfigured,
+  notifyNewPlaceEvent,
+  sendTestTelegramNotification,
+} from '../lib/notifications';
 import {
   addAdminAccount,
   approveSubmission,
@@ -211,6 +216,11 @@ export function AdminView({
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [newAdminNote, setNewAdminNote] = useState('');
   const [advancedModalOpen, setAdvancedModalOpen] = useState(false);
+  const [tgTesting, setTgTesting] = useState(false);
+  const [tgResult, setTgResult] = useState<{
+    type: 'ok' | 'err';
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     const unsub = subscribeAdminAuth((u) => {
@@ -1578,94 +1588,176 @@ export function AdminView({
           </div>
         ) : activeTab === 'admins' ? (
           <div className="flex flex-1 flex-col gap-3 overflow-hidden md:flex-row">
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setStatusMessage(null);
-                try {
-                  await addAdminAccount(
-                    newAdminEmail,
-                    authUser?.email || 'admin',
-                    newAdminNote,
-                  );
-                  setNewAdminEmail('');
-                  setNewAdminNote('');
-                  await reloadAdmins();
-                  setStatusMessage({
-                    type: 'ok',
-                    text: 'Đã thêm tài khoản Quản trị viên mới.',
-                  });
-                } catch (err: unknown) {
-                  setStatusMessage({
-                    type: 'err',
-                    text:
-                      err instanceof Error
-                        ? err.message
-                        : 'Không thể thêm tài khoản quản trị.',
-                  });
-                }
-              }}
-              className="flex w-full flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm md:w-[420px] md:shrink-0"
-            >
-              <div className="flex items-center gap-2">
-                <UserPlus className="h-4 w-4 text-orange-700" />
-                <h2 className="text-sm font-semibold text-stone-900">
-                  Cấp quyền Quản trị viên mới
-                </h2>
-              </div>
-              <p className="text-xs leading-relaxed text-stone-500">
-                Nhập Gmail của người bạn muốn cấp quyền. Sau khi được thêm, người
-                đó đăng nhập Google (Gmail) vào web sẽ tự có toàn quyền thêm thẳng,
-                duyệt, sửa và xóa địa điểm.
-              </p>
-
-              {statusMessage && (
-                <div
-                  className={`rounded-xl border px-3 py-2 text-xs ${
-                    statusMessage.type === 'ok'
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                      : 'border-red-200 bg-red-50 text-red-700'
-                  }`}
-                >
-                  {statusMessage.text}
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-medium text-stone-700">
-                  Địa chỉ Gmail / Email *
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={newAdminEmail}
-                  onChange={(e) => setNewAdminEmail(e.target.value)}
-                  placeholder="VD: banbe@gmail.com"
-                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-xs focus:border-orange-600 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-stone-700">
-                  Ghi chú (tùy chọn)
-                </label>
-                <input
-                  type="text"
-                  value={newAdminNote}
-                  onChange={(e) => setNewAdminNote(e.target.value)}
-                  placeholder="VD: Cộng tác viên ẩm thực Huế"
-                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-xs focus:border-orange-600 focus:outline-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-orange-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-orange-800"
+            <div className="flex w-full flex-col gap-3 overflow-y-auto md:w-[420px] md:shrink-0">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setStatusMessage(null);
+                  try {
+                    await addAdminAccount(
+                      newAdminEmail,
+                      authUser?.email || 'admin',
+                      newAdminNote,
+                    );
+                    setNewAdminEmail('');
+                    setNewAdminNote('');
+                    await reloadAdmins();
+                    setStatusMessage({
+                      type: 'ok',
+                      text: 'Đã thêm tài khoản Quản trị viên mới.',
+                    });
+                  } catch (err: unknown) {
+                    setStatusMessage({
+                      type: 'err',
+                      text:
+                        err instanceof Error
+                          ? err.message
+                          : 'Không thể thêm tài khoản quản trị.',
+                    });
+                  }
+                }}
+                className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm"
               >
-                <UserPlus className="h-3.5 w-3.5" />
-                <span>Thêm tài khoản quản trị</span>
-              </button>
-            </form>
+                <div className="flex items-center gap-2">
+                  <UserPlus className="h-4 w-4 text-orange-700" />
+                  <h2 className="text-sm font-semibold text-stone-900">
+                    Cấp quyền Quản trị viên mới
+                  </h2>
+                </div>
+                <p className="text-xs leading-relaxed text-stone-500">
+                  Nhập Gmail của người bạn muốn cấp quyền. Sau khi được thêm, người
+                  đó đăng nhập Google (Gmail) vào web sẽ tự có toàn quyền thêm thẳng,
+                  duyệt, sửa và xóa địa điểm.
+                </p>
+
+                {statusMessage && (
+                  <div
+                    className={`rounded-xl border px-3 py-2 text-xs ${
+                      statusMessage.type === 'ok'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                        : 'border-red-200 bg-red-50 text-red-700'
+                    }`}
+                  >
+                    {statusMessage.text}
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-medium text-stone-700">
+                    Địa chỉ Gmail / Email *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={newAdminEmail}
+                    onChange={(e) => setNewAdminEmail(e.target.value)}
+                    placeholder="VD: banbe@gmail.com"
+                    className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-xs focus:border-orange-600 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-stone-700">
+                    Ghi chú (tùy chọn)
+                  </label>
+                  <input
+                    type="text"
+                    value={newAdminNote}
+                    onChange={(e) => setNewAdminNote(e.target.value)}
+                    placeholder="VD: Cộng tác viên ẩm thực Huế"
+                    className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-xs focus:border-orange-600 focus:outline-none"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-orange-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-orange-800"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  <span>Thêm tài khoản quản trị</span>
+                </button>
+              </form>
+
+              <div className="flex flex-col gap-2.5 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Bell className="h-4 w-4 text-sky-600" />
+                    <h2 className="text-sm font-semibold text-stone-900">
+                      Thông báo Telegram
+                    </h2>
+                  </div>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                      isTelegramWebhookConfigured()
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-amber-50 text-amber-800'
+                    }`}
+                  >
+                    {isTelegramWebhookConfigured()
+                      ? 'Đã gắn webhook'
+                      : 'Chưa gắn webhook'}
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed text-stone-500">
+                  Tự động báo về Telegram khi có địa điểm mới hoặc địa điểm chờ
+                  duyệt (kèm link Google Maps). Token bot được giữ kín ở Google
+                  Apps Script / Cloudflare Worker thông qua biến{' '}
+                  <code className="rounded bg-stone-100 px-1 py-0.5 text-[11px]">
+                    VITE_TELEGRAM_WEBHOOK_URL
+                  </code>
+                  .
+                </p>
+
+                {tgResult && (
+                  <div
+                    className={`rounded-xl border px-3 py-2 text-xs ${
+                      tgResult.type === 'ok'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                        : 'border-red-200 bg-red-50 text-red-700'
+                    }`}
+                  >
+                    {tgResult.text}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={tgTesting || !isTelegramWebhookConfigured()}
+                  onClick={async () => {
+                    setTgTesting(true);
+                    setTgResult(null);
+                    try {
+                      const res = await sendTestTelegramNotification(
+                        authUser?.email || 'admin',
+                      );
+                      setTgResult(
+                        res.ok
+                          ? {
+                              type: 'ok',
+                              text: 'Đã gửi tin nhắn thử tới Telegram thành công! Hãy kiểm tra tin nhắn từ Bot.',
+                            }
+                          : {
+                              type: 'err',
+                              text:
+                                res.error ||
+                                'Gửi thử thất bại. Kiểm tra lại Apps Script / Bot Token.',
+                            },
+                      );
+                    } finally {
+                      setTgTesting(false);
+                    }
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-800 transition hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Bell className="h-3.5 w-3.5" />
+                  <span>
+                    {tgTesting
+                      ? 'Đang gửi tin nhắn thử...'
+                      : 'Gửi tin nhắn thử Telegram'}
+                  </span>
+                </button>
+              </div>
+            </div>
 
             <div className="flex-1 space-y-2.5 overflow-y-auto rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
               <h3 className="text-sm font-semibold text-stone-900">
