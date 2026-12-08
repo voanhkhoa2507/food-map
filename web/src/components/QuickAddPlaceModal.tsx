@@ -9,10 +9,12 @@ import {
   Send,
   X,
 } from 'lucide-react';
+import { AdminContactLinks } from './AdminContactLinks';
 import { buildQuickPlaceRecord } from '../lib/discovery';
 import { isFirebaseConfigured } from '../lib/firebase';
 import { findNearestSegments, type SegmentIndex } from '../lib/geo';
 import { uploadPlacePhoto } from '../lib/imageUpload';
+import { notifyNewPlaceEvent } from '../lib/notifications';
 import { savePlace, submitPlaceContribution } from '../lib/placeRepository';
 import type { CityConfig, SegmentCollection } from '../types/gis';
 import {
@@ -70,7 +72,8 @@ export function QuickAddPlaceModal({
   onSuccess,
   onClose,
 }: QuickAddPlaceModalProps) {
-  const [step, setStep] = useState<'choose' | 'form'>('choose');
+  const [step, setStep] = useState<'choose' | 'form' | 'pending_success'>('choose');
+  const [submittedPlaceName, setSubmittedPlaceName] = useState('');
   const [location, setLocation] = useState<QuickAddInitialLocation | null>(null);
   const [locatingGps, setLocatingGps] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
@@ -231,6 +234,11 @@ export function QuickAddPlaceModal({
 
       if (canPublishDirectly) {
         await savePlace(placeRecord);
+        void notifyNewPlaceEvent({
+          eventType: 'new_place',
+          place: placeRecord,
+          gpsAccuracyM: location.gpsAccuracyM,
+        });
         resetFields();
         await onSuccess(
           placeRecord,
@@ -246,11 +254,14 @@ export function QuickAddPlaceModal({
           contributorNote: shortDesc.trim(),
           status: 'pending',
         });
+        void notifyNewPlaceEvent({
+          eventType: 'pending_submission',
+          place: placeRecord,
+          gpsAccuracyM: location.gpsAccuracyM,
+        });
+        setSubmittedPlaceName(placeRecord.name);
         resetFields();
-        await onSuccess(
-          null,
-          `Cảm ơn bạn! Đóng góp "${placeRecord.name}" đã được gửi và đang chờ quản trị viên duyệt.`,
-        );
+        setStep('pending_success');
       }
     } catch (err: unknown) {
       setError(
@@ -290,12 +301,18 @@ export function QuickAddPlaceModal({
         <div className="flex items-center justify-between border-b border-stone-100 px-5 py-4">
           <div>
             <h2 className="text-base font-semibold text-stone-900">
-              {step === 'choose' ? 'Thêm địa điểm mới' : 'Thông tin địa điểm'}
+              {step === 'choose'
+                ? 'Thêm địa điểm mới'
+                : step === 'pending_success'
+                  ? 'Đã gửi địa điểm thành công'
+                  : 'Thông tin địa điểm'}
             </h2>
             <p className="text-xs text-stone-500">
               {step === 'choose'
                 ? 'Chọn cách lấy vị trí nhanh và chính xác nhất'
-                : 'Chỉ cần điền tên và thông tin cơ bản bạn biết'}
+                : step === 'pending_success'
+                  ? 'Địa điểm đang chờ Quản trị viên kiểm tra và duyệt'
+                  : 'Chỉ cần điền tên và thông tin cơ bản bạn biết'}
             </p>
           </div>
           <button
@@ -361,6 +378,47 @@ export function QuickAddPlaceModal({
                 {gpsError}
               </div>
             )}
+          </div>
+        ) : step === 'pending_success' ? (
+          <div className="space-y-4 p-5">
+            <div className="flex flex-col items-center rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-center">
+              <CheckCircle2 className="h-9 w-9 text-emerald-600" />
+              <h3 className="mt-2 text-sm font-semibold text-stone-900">
+                Đã gửi &ldquo;{submittedPlaceName}&rdquo; thành công!
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-stone-600">
+                Địa điểm tạm thời chưa hiển thị trên bản đồ công khai.{' '}
+                <strong>Quản trị viên sẽ duyệt sớm</strong> sau khi kiểm tra tọa
+                độ và thông tin.
+              </p>
+            </div>
+
+            <div className="space-y-2 rounded-2xl border border-stone-200 bg-stone-50 p-3.5">
+              <div className="text-xs font-semibold text-stone-800">
+                Cần duyệt nhanh hoặc liên hệ Quản trị viên:
+              </div>
+              <AdminContactLinks />
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setLocation(null);
+                  setStep('choose');
+                }}
+                className="flex-1 rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+              >
+                Thêm địa điểm khác
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 rounded-xl bg-stone-900 px-3 py-2.5 text-xs font-semibold text-white hover:bg-stone-800"
+              >
+                Đóng
+              </button>
+            </div>
           </div>
         ) : (
           /* Step 2: Simplified Place Form */

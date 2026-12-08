@@ -115,6 +115,14 @@ export interface PlaceCollection {
   updatedAt: string;
 }
 
+export interface AdminAccount {
+  email: string;
+  addedByEmail: string;
+  note: string;
+  addedAt: string;
+  isSuperAdmin?: boolean;
+}
+
 export const PLACE_CATEGORIES: Record<
   PlaceCategory,
   { label: string; shortLabel: string; colorHex: string; badgeClass: string }

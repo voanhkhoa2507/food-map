@@ -35,6 +35,7 @@ import {
   buildStreetSelectionState,
 } from './lib/geo';
 import {
+  checkIsAdminEmail,
   loadCityCollections,
   loadCityPlaces,
   loadStreetOverrides,
@@ -133,7 +134,6 @@ export function App() {
 
   useEffect(() => {
     return subscribeAdminAuth((u) => {
-      setIsAdminLoggedIn(Boolean(u));
       setCurrentUser(
         u
           ? {
@@ -143,6 +143,11 @@ export function App() {
             }
           : null,
       );
+      if (!u) {
+        setIsAdminLoggedIn(false);
+        return;
+      }
+      void checkIsAdminEmail(u.email).then((ok) => setIsAdminLoggedIn(ok));
     });
   }, []);
 

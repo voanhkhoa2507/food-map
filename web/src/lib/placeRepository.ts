@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   query,
   setDoc,
@@ -17,6 +18,7 @@ import {
 } from 'firebase/auth';
 import { auth, db, isFirebaseConfigured } from './firebase';
 import type {
+  AdminAccount,
   Place,
   PlaceCollection,
   PlaceSubmission,
@@ -30,6 +32,16 @@ const LOCAL_OVERRIDES_KEY = 'foodmap_street_overrides_v1';
 const LOCAL_SUBMISSIONS_KEY = 'foodmap_submissions_v1';
 const LOCAL_COLLECTIONS_KEY = 'foodmap_collections_v1';
 const LOCAL_USER_FLAGS_KEY = 'foodmap_user_flags_v1';
+const LOCAL_ADMINS_KEY = 'foodmap_admins_v1';
+
+export const BOOTSTRAP_ADMIN_EMAILS = [
+  'anhkhoa250725@gmail.com',
+  'biasol@gmail.com',
+] as const;
+
+export function normalizeAdminEmail(email: string | null | undefined): string {
+  return (email ?? '').trim().toLowerCase();
+}
 
 function readLocalJson<T>(key: string, fallback: T): T {
   try {
@@ -257,7 +269,106 @@ export function toggleUserFlag(
   return next;
 }
 
-// --- Firebase Admin Auth ---
+// --- Firebase Admin Auth & Dynamic Admin Roles ---
+
+export async function checkIsAdminEmail(
+  email: string | null | undefined,
+): Promise<boolean> {
+  if (!isFirebaseConfigured) return true; // Local mode on personal PC
+  const norm = normalizeAdminEmail(email);
+  if (!norm) return false;
+  if (
+    BOOTSTRAP_ADMIN_EMAILS.some((boot) => boot === norm)
+  ) {
+    return true;
+  }
+  if (db) {
+    try {
+      const snap = await getDoc(doc(db, 'admins', norm));
+      return snap.exists();
+    } catch {
+      return false;
+    }
+  }
+  const localAdmins = readLocalJson<AdminAccount[]>(LOCAL_ADMINS_KEY, []);
+  return localAdmins.some((a) => normalizeAdminEmail(a.email) === norm);
+}
+
+export async function loadAdminAccounts(): Promise<AdminAccount[]> {
+  const bootstrapList: AdminAccount[] = BOOTSTRAP_ADMIN_EMAILS.map((email) => ({
+    email,
+    addedByEmail: 'system',
+    note: 'Quản trị viên gốc',
+    addedAt: '2026-12-08T00:00:00Z',
+    isSuperAdmin: true,
+  }));
+
+  let dynamicList: AdminAccount[] = [];
+  if (isFirebaseConfigured && db) {
+    const snap = await getDocs(collection(db, 'admins'));
+    dynamicList = snap.docs.map((d) => d.data() as AdminAccount);
+  } else {
+    dynamicList = readLocalJson<AdminAccount[]>(LOCAL_ADMINS_KEY, []);
+  }
+
+  const seen = new Set(bootstrapList.map((a) => a.email));
+  const merged = [...bootstrapList];
+  for (const item of dynamicList) {
+    const norm = normalizeAdminEmail(item.email);
+    if (norm && !seen.has(norm)) {
+      seen.add(norm);
+      merged.push({ ...item, email: norm, isSuperAdmin: false });
+    }
+  }
+  return merged;
+}
+
+export async function addAdminAccount(
+  email: string,
+  addedByEmail: string,
+  note: string,
+): Promise<void> {
+  const norm = normalizeAdminEmail(email);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(norm)) {
+    throw new Error('Địa chỉ Gmail / Email không hợp lệ.');
+  }
+  if (BOOTSTRAP_ADMIN_EMAILS.some((b) => b === norm)) {
+    throw new Error('Tài khoản này đã là Quản trị viên gốc.');
+  }
+
+  const record: AdminAccount = {
+    email: norm,
+    addedByEmail: normalizeAdminEmail(addedByEmail) || 'admin',
+    note: note.trim(),
+    addedAt: new Date().toISOString(),
+  };
+
+  if (isFirebaseConfigured && db) {
+    await setDoc(doc(db, 'admins', norm), record);
+    return;
+  }
+
+  const all = readLocalJson<AdminAccount[]>(LOCAL_ADMINS_KEY, []);
+  const next = all.filter((a) => normalizeAdminEmail(a.email) !== norm);
+  next.push(record);
+  writeLocalJson(LOCAL_ADMINS_KEY, next);
+}
+
+export async function removeAdminAccount(email: string): Promise<void> {
+  const norm = normalizeAdminEmail(email);
+  if (BOOTSTRAP_ADMIN_EMAILS.some((b) => b === norm)) {
+    throw new Error('Không thể xóa tài khoản Quản trị viên gốc.');
+  }
+  if (isFirebaseConfigured && db) {
+    await deleteDoc(doc(db, 'admins', norm));
+    return;
+  }
+  const all = readLocalJson<AdminAccount[]>(LOCAL_ADMINS_KEY, []);
+  writeLocalJson(
+    LOCAL_ADMINS_KEY,
+    all.filter((a) => normalizeAdminEmail(a.email) !== norm),
+  );
+}
 
 export function subscribeAdminAuth(
   callback: (user: User | null) => void,

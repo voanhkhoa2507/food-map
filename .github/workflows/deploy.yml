@@ -48,6 +48,7 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
           VITE_CLOUDINARY_CLOUD_NAME: ${{ secrets.VITE_CLOUDINARY_CLOUD_NAME }}
           VITE_CLOUDINARY_UPLOAD_PRESET: ${{ secrets.VITE_CLOUDINARY_UPLOAD_PRESET }}
+          VITE_TELEGRAM_WEBHOOK_URL: ${{ secrets.VITE_TELEGRAM_WEBHOOK_URL }}
         run: npm run build
 
       - name: Upload GitHub Pages artifact

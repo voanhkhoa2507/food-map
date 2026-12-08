@@ -15,9 +15,14 @@ import {
   Route,
   Save,
   ShieldAlert,
+  SlidersHorizontal,
   Trash2,
   Upload,
+  UserPlus,
+  Users,
+  X,
 } from 'lucide-react';
+import { AdminContactLinks } from './AdminContactLinks';
 import { AdminMapPicker, type AdminPickMode } from './AdminMapPicker';
 import { isFirebaseConfigured } from '../lib/firebase';
 import {
@@ -28,14 +33,19 @@ import {
   type SegmentIndex,
 } from '../lib/geo';
 import { isCloudinaryConfigured, uploadPlacePhoto } from '../lib/imageUpload';
+import { notifyNewPlaceEvent } from '../lib/notifications';
 import {
+  addAdminAccount,
   approveSubmission,
+  checkIsAdminEmail,
   deleteCollection,
   deletePlace,
   deleteStreetOverride,
   exportBackupJson,
+  loadAdminAccounts,
   loadPendingSubmissions,
   rejectSubmission,
+  removeAdminAccount,
   saveCollection,
   savePlace,
   saveStreetOverride,
@@ -60,6 +70,7 @@ import {
   PLACE_CATEGORIES,
   RELATION_TYPE_LABELS,
   VERIFICATION_STATUS_META,
+  type AdminAccount,
   type PhotoType,
   type Place,
   type PlaceCategory,
@@ -86,7 +97,13 @@ interface AdminViewProps {
   onBackToMap: () => void;
 }
 
-type AdminTab = 'form' | 'list' | 'submissions' | 'collections' | 'streets';
+type AdminTab =
+  | 'form'
+  | 'list'
+  | 'submissions'
+  | 'collections'
+  | 'streets'
+  | 'admins';
 
 function createUuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -186,29 +203,61 @@ export function AdminView({
   const [colIsItinerary, setColIsItinerary] = useState(false);
   const [colPlaceIds, setColPlaceIds] = useState<string[]>([]);
 
+  // Admins tab & dynamic role check
+  const [adminAccessStatus, setAdminAccessStatus] = useState<
+    'checking' | 'granted' | 'denied'
+  >(isFirebaseConfigured ? 'checking' : 'granted');
+  const [adminAccounts, setAdminAccounts] = useState<AdminAccount[]>([]);
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [newAdminNote, setNewAdminNote] = useState('');
+  const [advancedModalOpen, setAdvancedModalOpen] = useState(false);
+
   useEffect(() => {
     const unsub = subscribeAdminAuth((u) => {
       setAuthUser(u);
       setAuthReady(true);
+      if (!isFirebaseConfigured) {
+        setAdminAccessStatus('granted');
+        return;
+      }
+      if (!u) {
+        setAdminAccessStatus('checking');
+        return;
+      }
+      setAdminAccessStatus('checking');
+      void checkIsAdminEmail(u.email).then((ok) =>
+        setAdminAccessStatus(ok ? 'granted' : 'denied'),
+      );
     });
     return unsub;
   }, []);
 
   async function reloadSubmissions() {
-    if (!authReady) return;
+    if (!authReady || adminAccessStatus !== 'granted') return;
     if (isFirebaseConfigured && !authUser) return;
     try {
       const pending = await loadPendingSubmissions(city.id);
       setSubmissions(pending);
     } catch {
-      // Ignore if Firestore rules deny non-admin UID
+      // Ignore if Firestore rules deny non-admin access
+    }
+  }
+
+  async function reloadAdmins() {
+    if (!authReady || adminAccessStatus !== 'granted') return;
+    try {
+      const list = await loadAdminAccounts();
+      setAdminAccounts(list);
+    } catch {
+      // Ignore if Firestore rules deny non-admin access
     }
   }
 
   useEffect(() => {
     void reloadSubmissions();
+    void reloadAdmins();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [city.id, authReady, authUser]);
+  }, [city.id, authReady, authUser, adminAccessStatus]);
 
   // Load initial place or segment when navigated from map
   useEffect(() => {
@@ -487,9 +536,10 @@ export function AdminView({
       return;
     }
     if (validation.requiresManualConfirmation && !confirmFarDistance) {
+      setAdvancedModalOpen(true);
       setStatusMessage({
         type: 'err',
-        text: 'Đoạn đường đang cách > 120 m. Hãy tick xác nhận chủ động hoặc chọn lại đoạn đường gần hơn.',
+        text: 'Đoạn đường đang cách > 120 m. Hãy xác nhận trong Tùy chọn nâng cao hoặc chọn lại đoạn đường gần hơn.',
       });
       return;
     }
@@ -566,6 +616,9 @@ export function AdminView({
       };
 
       await savePlace(payload);
+      if (!existing) {
+        void notifyNewPlaceEvent({ eventType: 'new_place', place: payload });
+      }
       await onRefreshData();
       setEditingId(payload.id);
       setStatusMessage({
@@ -764,6 +817,51 @@ export function AdminView({
     );
   }
 
+  if (isFirebaseConfigured && authUser && adminAccessStatus === 'checking') {
+    return (
+      <div className="flex h-screen items-center justify-center bg-stone-50 text-sm text-stone-600">
+        Đang kiểm tra quyền Quản trị viên...
+      </div>
+    );
+  }
+
+  if (isFirebaseConfigured && authUser && adminAccessStatus === 'denied') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-stone-100 p-4">
+        <div className="w-full max-w-md space-y-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-xl">
+          <div className="flex items-center gap-2 text-amber-700">
+            <ShieldAlert className="h-5 w-5" />
+            <h1 className="text-base font-semibold text-stone-900">
+              Tài khoản chưa được cấp quyền Quản trị
+            </h1>
+          </div>
+          <p className="text-xs leading-relaxed text-stone-600">
+            Bạn đang đăng nhập bằng <strong>{authUser.email}</strong>. Tài khoản
+            này hiện chỉ ở chế độ người dùng bình thường (địa điểm thêm sẽ vào
+            hàng chờ duyệt). Hãy liên hệ Quản trị viên nếu bạn cần cấp quyền:
+          </p>
+          <AdminContactLinks />
+          <div className="flex gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onBackToMap}
+              className="flex-1 rounded-xl bg-stone-900 px-3 py-2 text-xs font-medium text-white hover:bg-stone-800"
+            >
+              Quay lại bản đồ
+            </button>
+            <button
+              type="button"
+              onClick={() => void signOutAdmin()}
+              className="rounded-xl border border-stone-200 px-3 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50"
+            >
+              Đổi tài khoản
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-stone-100">
       {/* Top Admin Header */}
@@ -871,6 +969,18 @@ export function AdminView({
               }`}
             >
               Tên kiệt ({Object.keys(streetOverrides).length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('admins')}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 ${
+                activeTab === 'admins'
+                  ? 'bg-white text-stone-900 shadow-xs'
+                  : 'text-stone-600'
+              }`}
+            >
+              <Users className="h-3 w-3" />
+              <span>Quản trị viên ({adminAccounts.length})</span>
             </button>
           </div>
 
@@ -1466,6 +1576,147 @@ export function AdminView({
               )}
             </div>
           </div>
+        ) : activeTab === 'admins' ? (
+          <div className="flex flex-1 flex-col gap-3 overflow-hidden md:flex-row">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setStatusMessage(null);
+                try {
+                  await addAdminAccount(
+                    newAdminEmail,
+                    authUser?.email || 'admin',
+                    newAdminNote,
+                  );
+                  setNewAdminEmail('');
+                  setNewAdminNote('');
+                  await reloadAdmins();
+                  setStatusMessage({
+                    type: 'ok',
+                    text: 'Đã thêm tài khoản Quản trị viên mới.',
+                  });
+                } catch (err: unknown) {
+                  setStatusMessage({
+                    type: 'err',
+                    text:
+                      err instanceof Error
+                        ? err.message
+                        : 'Không thể thêm tài khoản quản trị.',
+                  });
+                }
+              }}
+              className="flex w-full flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm md:w-[420px] md:shrink-0"
+            >
+              <div className="flex items-center gap-2">
+                <UserPlus className="h-4 w-4 text-orange-700" />
+                <h2 className="text-sm font-semibold text-stone-900">
+                  Cấp quyền Quản trị viên mới
+                </h2>
+              </div>
+              <p className="text-xs leading-relaxed text-stone-500">
+                Nhập Gmail của người bạn muốn cấp quyền. Sau khi được thêm, người
+                đó đăng nhập Google (Gmail) vào web sẽ tự có toàn quyền thêm thẳng,
+                duyệt, sửa và xóa địa điểm.
+              </p>
+
+              {statusMessage && (
+                <div
+                  className={`rounded-xl border px-3 py-2 text-xs ${
+                    statusMessage.type === 'ok'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      : 'border-red-200 bg-red-50 text-red-700'
+                  }`}
+                >
+                  {statusMessage.text}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-stone-700">
+                  Địa chỉ Gmail / Email *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={newAdminEmail}
+                  onChange={(e) => setNewAdminEmail(e.target.value)}
+                  placeholder="VD: banbe@gmail.com"
+                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-xs focus:border-orange-600 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-stone-700">
+                  Ghi chú (tùy chọn)
+                </label>
+                <input
+                  type="text"
+                  value={newAdminNote}
+                  onChange={(e) => setNewAdminNote(e.target.value)}
+                  placeholder="VD: Cộng tác viên ẩm thực Huế"
+                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-xs focus:border-orange-600 focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-orange-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-orange-800"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>Thêm tài khoản quản trị</span>
+              </button>
+            </form>
+
+            <div className="flex-1 space-y-2.5 overflow-y-auto rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+              <h3 className="text-sm font-semibold text-stone-900">
+                Danh sách Quản trị viên ({adminAccounts.length})
+              </h3>
+              {adminAccounts.map((acc) => (
+                <div
+                  key={acc.email}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 p-3"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-sm font-semibold text-stone-900">
+                        {acc.email}
+                      </span>
+                      {acc.isSuperAdmin && (
+                        <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-semibold text-orange-700">
+                          Quản trị gốc
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-stone-500">
+                      {acc.note || 'Quản trị viên'}
+                      {!acc.isSuperAdmin && acc.addedByEmail
+                        ? ` · Thêm bởi ${acc.addedByEmail}`
+                        : ''}
+                    </div>
+                  </div>
+                  {!acc.isSuperAdmin && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (
+                          !window.confirm(
+                            `Gỡ quyền quản trị của ${acc.email}?`,
+                          )
+                        )
+                          return;
+                        await removeAdminAccount(acc.email);
+                        await reloadAdmins();
+                      }}
+                      className="rounded-lg p-1.5 text-red-500 hover:bg-red-50"
+                      title="Gỡ quyền quản trị"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
         ) : (
           <>
             {/* Left Form Column */}
@@ -1571,7 +1822,7 @@ export function AdminView({
                     )}
                   </div>
 
-                  {/* Basic Info */}
+                  {/* Basic Compact Info */}
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div className="sm:col-span-2">
                       <label className="block text-xs font-medium text-stone-700">
@@ -1586,7 +1837,7 @@ export function AdminView({
                         className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-xs focus:border-orange-600 focus:outline-none"
                       />
                     </div>
-                    <div>
+                    <div className="sm:col-span-2">
                       <label className="block text-xs font-medium text-stone-700">
                         Loại địa điểm
                       </label>
@@ -1604,28 +1855,6 @@ export function AdminView({
                         ))}
                       </select>
                     </div>
-                    <div>
-                      <label className="block text-xs font-medium text-stone-700">
-                        Trạng thái xác minh
-                      </label>
-                      <select
-                        value={verificationStatus}
-                        onChange={(e) =>
-                          setVerificationStatus(
-                            e.target.value as VerificationStatus,
-                          )
-                        }
-                        className="mt-1 w-full rounded-xl border border-stone-200 px-2.5 py-2 text-xs"
-                      >
-                        {Object.entries(VERIFICATION_STATUS_META).map(
-                          ([k, v]) => (
-                            <option key={k} value={k}>
-                              {v.label}
-                            </option>
-                          ),
-                        )}
-                      </select>
-                    </div>
                     <div className="sm:col-span-2">
                       <label className="block text-xs font-medium text-stone-700">
                         Địa chỉ thực tế
@@ -1638,261 +1867,6 @@ export function AdminView({
                         className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-xs focus:border-orange-600 focus:outline-none"
                       />
                     </div>
-                  </div>
-
-                  {/* Coordinates Section */}
-                  <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-800">
-                        <MapPin className="h-3.5 w-3.5 text-orange-700" />
-                        <span>Tọa độ thực tế (không hút vào tim đường)</span>
-                      </span>
-                      <div className="flex gap-1 text-[11px]">
-                        <button
-                          type="button"
-                          onClick={() => setPickMode('place')}
-                          className={`rounded-lg px-2 py-1 font-medium ${
-                            pickMode === 'place'
-                              ? 'bg-orange-700 text-white'
-                              : 'bg-white text-stone-600'
-                          }`}
-                        >
-                          Chấm quán
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPickMode('entrance')}
-                          className={`rounded-lg px-2 py-1 font-medium ${
-                            pickMode === 'entrance'
-                              ? 'bg-teal-700 text-white'
-                              : 'bg-white text-stone-600'
-                          }`}
-                        >
-                          Cửa vào/kiệt
-                        </button>
-                      </div>
-                    </div>
-
-                    <input
-                      type="text"
-                      value={coordPaste}
-                      onChange={(e) => handleApplyCoordPaste(e.target.value)}
-                      placeholder="Dán nhanh tọa độ (VD: 16.4674, 107.5896)"
-                      className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
-                    />
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="text-[10px] text-stone-500">
-                          Latitude (Vĩ độ)
-                        </label>
-                        <input
-                          type="number"
-                          step="0.000001"
-                          value={lat ?? ''}
-                          onChange={(e) => {
-                            setLat(
-                              e.target.value ? Number(e.target.value) : null,
-                            );
-                            setSegmentLockedManually(false);
-                          }}
-                          className="w-full rounded-lg border border-stone-200 bg-white px-2 py-1 font-mono text-xs"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[10px] text-stone-500">
-                          Longitude (Kinh độ)
-                        </label>
-                        <input
-                          type="number"
-                          step="0.000001"
-                          value={lng ?? ''}
-                          onChange={(e) => {
-                            setLng(
-                              e.target.value ? Number(e.target.value) : null,
-                            );
-                            setSegmentLockedManually(false);
-                          }}
-                          className="w-full rounded-lg border border-stone-200 bg-white px-2 py-1 font-mono text-xs"
-                        />
-                      </div>
-                    </div>
-
-                    {entranceLat != null && entranceLng != null && (
-                      <div className="flex items-center justify-between rounded-lg bg-teal-50 px-2.5 py-1 text-[11px] text-teal-900">
-                        <span>
-                          Cửa vào: {entranceLat.toFixed(6)},{' '}
-                          {entranceLng.toFixed(6)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEntranceLat(null);
-                            setEntranceLng(null);
-                          }}
-                          className="text-teal-700 underline"
-                        >
-                          Bỏ
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Road Segment Association & Guard */}
-                  <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-800">
-                        <Route className="h-3.5 w-3.5 text-orange-700" />
-                        <span>Đoạn đường liên kết</span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setPickMode('segment')}
-                        className={`rounded-lg px-2 py-1 text-[11px] font-medium ${
-                          pickMode === 'segment'
-                            ? 'bg-stone-900 text-white'
-                            : 'bg-white text-stone-700 border border-stone-200'
-                        }`}
-                      >
-                        Chọn đoạn trên bản đồ
-                      </button>
-                    </div>
-
-                    <select
-                      value={relationType}
-                      onChange={(e) =>
-                        setRelationType(e.target.value as SegmentRelationType)
-                      }
-                      className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
-                    >
-                      {Object.entries(RELATION_TYPE_LABELS).map(([k, v]) => (
-                        <option key={k} value={k}>
-                          Kiểu liên kết: {v}
-                        </option>
-                      ))}
-                    </select>
-
-                    <div className="space-y-1">
-                      <div className="text-[11px] text-stone-500">
-                        Gợi ý đoạn đường gần tọa độ nhất:
-                      </div>
-                      {nearestSegments.map((item) => {
-                        const segId = item.segment.properties.id;
-                        const label =
-                          streetOverrides[segId]?.displayName ||
-                          item.segment.properties.n ||
-                          `Chưa đặt tên (${formatHighwayLabel(item.segment.properties.hw)})`;
-                        const isPrim = segId === primarySegmentId;
-                        return (
-                          <div
-                            key={segId}
-                            className={`flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-xs ${
-                              isPrim
-                                ? 'border-orange-500 bg-orange-50/70 font-medium text-stone-900'
-                                : 'border-stone-200 bg-white text-stone-700'
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPrimarySegmentId(segId);
-                                setSegmentLockedManually(true);
-                                setConfirmFarDistance(false);
-                              }}
-                              className="flex-1 truncate text-left"
-                            >
-                              {label} · {Math.round(item.distanceM)} m
-                            </button>
-                            {!isPrim && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleAddExtraSegment(
-                                    item.segment,
-                                    relationType === 'primary_direct'
-                                      ? 'corner_secondary'
-                                      : relationType,
-                                  )
-                                }
-                                className="ml-2 shrink-0 text-[10px] font-medium text-orange-700 hover:underline"
-                              >
-                                + Thêm phụ
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {extraLinks.length > 0 && (
-                      <div className="space-y-1 pt-1">
-                        <div className="text-[11px] font-medium text-stone-600">
-                          Đoạn liên kết phụ (ngã tư / đầu kiệt):
-                        </div>
-                        {extraLinks.map((lnk) => (
-                          <div
-                            key={lnk.segmentId}
-                            className="flex items-center justify-between rounded-lg bg-white px-2.5 py-1 text-[11px] text-stone-700"
-                          >
-                            <span className="truncate">
-                              {lnk.streetName || 'Đoạn chưa đặt tên'} (
-                              {RELATION_TYPE_LABELS[lnk.relationType]})
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExtraLinks((prev) =>
-                                  prev.filter(
-                                    (x) => x.segmentId !== lnk.segmentId,
-                                  ),
-                                )
-                              }
-                              className="text-red-600 hover:underline"
-                            >
-                              Gỡ
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Anti-mislinking warnings */}
-                    {validation.warnings.map((w) => (
-                      <div
-                        key={w.code}
-                        className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-[11px] ${
-                          w.level === 'error'
-                            ? 'border-red-200 bg-red-50 text-red-800'
-                            : 'border-amber-200 bg-amber-50 text-amber-900'
-                        }`}
-                      >
-                        {w.level === 'error' ? (
-                          <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        ) : (
-                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        )}
-                        <span>{w.message}</span>
-                      </div>
-                    ))}
-
-                    {validation.requiresManualConfirmation && primarySegment && (
-                      <label className="flex items-center gap-2 text-xs font-medium text-red-800">
-                        <input
-                          type="checkbox"
-                          checked={confirmFarDistance}
-                          onChange={(e) =>
-                            setConfirmFarDistance(e.target.checked)
-                          }
-                        />
-                        <span>
-                          Tôi xác nhận quán thực sự nằm cách đoạn này &gt; 120 m
-                        </span>
-                      </label>
-                    )}
-                  </div>
-
-                  {/* Additional details */}
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div>
                       <label className="block text-xs font-medium text-stone-700">
                         Mức giá tham khảo
@@ -1917,39 +1891,58 @@ export function AdminView({
                         className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-xs"
                       />
                     </div>
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-medium text-stone-700">
-                        Mô tả ngắn
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={shortDesc}
-                        onChange={(e) => setShortDesc(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-xs"
-                      />
+                  </div>
+
+                  {/* Compact summary + Expandable Popup trigger for Advanced Fields */}
+                  <div className="rounded-xl border border-stone-200 bg-stone-50/80 p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 text-[11px] text-stone-600">
+                        <div className="truncate font-medium text-stone-800">
+                          Đoạn đường:{' '}
+                          {primarySegment
+                            ? streetOverrides[primarySegment.properties.id]
+                                ?.displayName ||
+                              primarySegment.properties.n ||
+                              formatHighwayLabel(
+                                primarySegment.properties.hw,
+                              )
+                            : 'Chưa chọn'}{' '}
+                          ({Math.round(primaryDistanceM)} m)
+                        </div>
+                        <div className="truncate text-stone-500">
+                          {VERIFICATION_STATUS_META[verificationStatus].shortLabel}{' '}
+                          ·{' '}
+                          {lat != null && lng != null
+                            ? `${lat.toFixed(5)}, ${lng.toFixed(5)}`
+                            : 'Chưa có tọa độ'}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setAdvancedModalOpen(true)}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-800 shadow-2xs hover:bg-stone-100"
+                      >
+                        <SlidersHorizontal className="h-3.5 w-3.5 text-orange-700" />
+                        <span>Tùy chọn nâng cao</span>
+                      </button>
                     </div>
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-medium text-stone-700">
-                        Ghi chú cá nhân
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={personalNote}
-                        onChange={(e) => setPersonalNote(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-xs"
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-medium text-stone-700">
-                        Nguồn dữ liệu / Nguồn xác minh
-                      </label>
-                      <input
-                        type="text"
-                        value={dataSource}
-                        onChange={(e) => setDataSource(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-xs"
-                      />
-                    </div>
+
+                    {validation.warnings.length > 0 && (
+                      <div className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                        <span className="flex-1 truncate">
+                          {validation.warnings[0].message}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setAdvancedModalOpen(true)}
+                          className="shrink-0 font-semibold text-orange-700 underline"
+                        >
+                          Xem
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {/* Photos Upload & Management */}
@@ -2128,6 +2121,356 @@ export function AdminView({
           </>
         )}
       </div>
+
+      {/* Advanced GIS & Metadata Popup Modal */}
+      {advancedModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/45 p-4 backdrop-blur-[2px]"
+          onClick={() => setAdvancedModalOpen(false)}
+        >
+          <div
+            className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-stone-100 px-5 py-3.5">
+              <div>
+                <h3 className="text-sm font-semibold text-stone-900">
+                  Thông tin nâng cao &amp; GIS
+                </h3>
+                <p className="text-[11px] text-stone-500">
+                  Xác minh, tọa độ thực, đoạn đường liên kết, mô tả &amp; ghi chú
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdvancedModalOpen(false)}
+                className="rounded-full p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+                aria-label="Đóng"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 overflow-y-auto p-5">
+              <div>
+                <label className="block text-xs font-medium text-stone-700">
+                  Trạng thái xác minh
+                </label>
+                <select
+                  value={verificationStatus}
+                  onChange={(e) =>
+                    setVerificationStatus(e.target.value as VerificationStatus)
+                  }
+                  className="mt-1 w-full rounded-xl border border-stone-200 px-2.5 py-2 text-xs"
+                >
+                  {Object.entries(VERIFICATION_STATUS_META).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Coordinates Section */}
+              <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-800">
+                    <MapPin className="h-3.5 w-3.5 text-orange-700" />
+                    <span>Tọa độ thực tế (không hút vào tim đường)</span>
+                  </span>
+                  <div className="flex gap-1 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPickMode('place');
+                        setAdvancedModalOpen(false);
+                      }}
+                      className={`rounded-lg px-2 py-1 font-medium ${
+                        pickMode === 'place'
+                          ? 'bg-orange-700 text-white'
+                          : 'bg-white text-stone-600'
+                      }`}
+                    >
+                      Chấm quán
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPickMode('entrance');
+                        setAdvancedModalOpen(false);
+                      }}
+                      className={`rounded-lg px-2 py-1 font-medium ${
+                        pickMode === 'entrance'
+                          ? 'bg-teal-700 text-white'
+                          : 'bg-white text-stone-600'
+                      }`}
+                    >
+                      Cửa vào/kiệt
+                    </button>
+                  </div>
+                </div>
+
+                <input
+                  type="text"
+                  value={coordPaste}
+                  onChange={(e) => handleApplyCoordPaste(e.target.value)}
+                  placeholder="Dán nhanh tọa độ (VD: 16.4674, 107.5896)"
+                  className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
+                />
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] text-stone-500">
+                      Latitude (Vĩ độ)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.000001"
+                      value={lat ?? ''}
+                      onChange={(e) => {
+                        setLat(e.target.value ? Number(e.target.value) : null);
+                        setSegmentLockedManually(false);
+                      }}
+                      className="w-full rounded-lg border border-stone-200 bg-white px-2 py-1 font-mono text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-stone-500">
+                      Longitude (Kinh độ)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.000001"
+                      value={lng ?? ''}
+                      onChange={(e) => {
+                        setLng(e.target.value ? Number(e.target.value) : null);
+                        setSegmentLockedManually(false);
+                      }}
+                      className="w-full rounded-lg border border-stone-200 bg-white px-2 py-1 font-mono text-xs"
+                    />
+                  </div>
+                </div>
+
+                {entranceLat != null && entranceLng != null && (
+                  <div className="flex items-center justify-between rounded-lg bg-teal-50 px-2.5 py-1 text-[11px] text-teal-900">
+                    <span>
+                      Cửa vào: {entranceLat.toFixed(6)},{' '}
+                      {entranceLng.toFixed(6)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEntranceLat(null);
+                        setEntranceLng(null);
+                      }}
+                      className="text-teal-700 underline"
+                    >
+                      Bỏ
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Road Segment Association & Guard */}
+              <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-800">
+                    <Route className="h-3.5 w-3.5 text-orange-700" />
+                    <span>Đoạn đường liên kết</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPickMode('segment');
+                      setAdvancedModalOpen(false);
+                    }}
+                    className={`rounded-lg px-2 py-1 text-[11px] font-medium ${
+                      pickMode === 'segment'
+                        ? 'bg-stone-900 text-white'
+                        : 'bg-white text-stone-700 border border-stone-200'
+                    }`}
+                  >
+                    Chọn đoạn trên bản đồ
+                  </button>
+                </div>
+
+                <select
+                  value={relationType}
+                  onChange={(e) =>
+                    setRelationType(e.target.value as SegmentRelationType)
+                  }
+                  className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  {Object.entries(RELATION_TYPE_LABELS).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      Kiểu liên kết: {v}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="space-y-1">
+                  <div className="text-[11px] text-stone-500">
+                    Gợi ý đoạn đường gần tọa độ nhất:
+                  </div>
+                  {nearestSegments.map((item) => {
+                    const segId = item.segment.properties.id;
+                    const label =
+                      streetOverrides[segId]?.displayName ||
+                      item.segment.properties.n ||
+                      `Chưa đặt tên (${formatHighwayLabel(item.segment.properties.hw)})`;
+                    const isPrim = segId === primarySegmentId;
+                    return (
+                      <div
+                        key={segId}
+                        className={`flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-xs ${
+                          isPrim
+                            ? 'border-orange-500 bg-orange-50/70 font-medium text-stone-900'
+                            : 'border-stone-200 bg-white text-stone-700'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPrimarySegmentId(segId);
+                            setSegmentLockedManually(true);
+                            setConfirmFarDistance(false);
+                          }}
+                          className="flex-1 truncate text-left"
+                        >
+                          {label} · {Math.round(item.distanceM)} m
+                        </button>
+                        {!isPrim && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleAddExtraSegment(
+                                item.segment,
+                                relationType === 'primary_direct'
+                                  ? 'corner_secondary'
+                                  : relationType,
+                              )
+                            }
+                            className="ml-2 shrink-0 text-[10px] font-medium text-orange-700 hover:underline"
+                          >
+                            + Thêm phụ
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {extraLinks.length > 0 && (
+                  <div className="space-y-1 pt-1">
+                    <div className="text-[11px] font-medium text-stone-600">
+                      Đoạn liên kết phụ (ngã tư / đầu kiệt):
+                    </div>
+                    {extraLinks.map((lnk) => (
+                      <div
+                        key={lnk.segmentId}
+                        className="flex items-center justify-between rounded-lg bg-white px-2.5 py-1 text-[11px] text-stone-700"
+                      >
+                        <span className="truncate">
+                          {lnk.streetName || 'Đoạn chưa đặt tên'} (
+                          {RELATION_TYPE_LABELS[lnk.relationType]})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExtraLinks((prev) =>
+                              prev.filter((x) => x.segmentId !== lnk.segmentId),
+                            )
+                          }
+                          className="text-red-600 hover:underline"
+                        >
+                          Gỡ
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {validation.warnings.map((w) => (
+                  <div
+                    key={w.code}
+                    className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-[11px] ${
+                      w.level === 'error'
+                        ? 'border-red-200 bg-red-50 text-red-800'
+                        : 'border-amber-200 bg-amber-50 text-amber-900'
+                    }`}
+                  >
+                    {w.level === 'error' ? (
+                      <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    )}
+                    <span>{w.message}</span>
+                  </div>
+                ))}
+
+                {validation.requiresManualConfirmation && primarySegment && (
+                  <label className="flex items-center gap-2 text-xs font-medium text-red-800">
+                    <input
+                      type="checkbox"
+                      checked={confirmFarDistance}
+                      onChange={(e) => setConfirmFarDistance(e.target.checked)}
+                    />
+                    <span>
+                      Tôi xác nhận quán thực sự nằm cách đoạn này &gt; 120 m
+                    </span>
+                  </label>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-stone-700">
+                  Mô tả ngắn
+                </label>
+                <textarea
+                  rows={2}
+                  value={shortDesc}
+                  onChange={(e) => setShortDesc(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-stone-700">
+                  Ghi chú cá nhân
+                </label>
+                <textarea
+                  rows={2}
+                  value={personalNote}
+                  onChange={(e) => setPersonalNote(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-stone-700">
+                  Nguồn dữ liệu / Nguồn xác minh
+                </label>
+                <input
+                  type="text"
+                  value={dataSource}
+                  onChange={(e) => setDataSource(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="border-t border-stone-100 px-5 py-3 text-right">
+              <button
+                type="button"
+                onClick={() => setAdvancedModalOpen(false)}
+                className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+              >
+                Xong
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

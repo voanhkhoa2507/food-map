@@ -2,42 +2,53 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Mọi tài khoản đã đăng nhập (Gmail / Email trên Firebase Auth) đều có đủ quyền
-    function isSignedIn() {
-      return request.auth != null;
-      // Nếu sau này muốn giới hạn chỉ cho một số Gmail nhất định, thay dòng trên bằng:
-      // return request.auth != null && request.auth.token.email in ["email1@gmail.com", "email2@gmail.com"];
+    // Quản trị viên gồm: tài khoản gốc + các Gmail được thêm trong collection `admins`
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && (
+          request.auth.token.email.lower() in ["anhkhoa250725@gmail.com", "biasol@gmail.com"]
+          || exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()))
+        );
     }
 
-    // Dữ liệu bản đồ công khai: khách xem thoải mái, người đã đăng nhập được thêm/sửa/xóa
+    // Danh sách tài khoản quản trị viên: user tự kiểm tra quyền của chính mình, Admin quản lý toàn bộ
+    match /admins/{adminEmail} {
+      allow get: if request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() == adminEmail;
+      allow list, write: if isAdmin();
+    }
+
+    // Dữ liệu bản đồ công khai: khách xem tự do, chỉ Quản trị viên mới được ghi trực tiếp
     match /places/{placeId} {
       allow read: if true;
-      allow write: if isSignedIn();
+      allow write: if isAdmin();
     }
 
     match /street_overrides/{segmentId} {
       allow read: if true;
-      allow write: if isSignedIn();
+      allow write: if isAdmin();
     }
 
     match /collections/{collectionId} {
       allow read: if true;
-      allow write: if isSignedIn();
+      allow write: if isAdmin();
     }
 
-    // Đóng góp từ khách chưa đăng nhập: chỉ tạo mới ở trạng thái pending; người đã đăng nhập được xem/duyệt/xóa
+    // Đóng góp từ người dùng bình thường: chỉ tạo mới ở trạng thái pending; Quản trị viên xem/duyệt/xóa
     match /place_submissions/{submissionId} {
       allow create: if request.resource.data.status == 'pending'
         && request.resource.data.cityId is string
         && request.resource.data.placeDraft.name is string
         && request.resource.data.placeDraft.name.size() >= 2
         && request.resource.data.placeDraft.name.size() <= 120;
-      allow read, update, delete: if isSignedIn();
+      allow read, update, delete: if isAdmin();
     }
 
-    // Ghi chú riêng cho người đã đăng nhập
+    // Ghi chú riêng cho Quản trị viên
     match /admin_notes/{docId} {
-      allow read, write: if isSignedIn();
+      allow read, write: if isAdmin();
     }
   }
 }

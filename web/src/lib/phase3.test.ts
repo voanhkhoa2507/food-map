@@ -7,6 +7,8 @@ import {
   isPlaceOpenNow,
 } from './discovery';
 import { buildSegmentIndex, buildSelectionState } from './geo';
+import { formatTelegramAlertText } from './notifications';
+import { BOOTSTRAP_ADMIN_EMAILS, normalizeAdminEmail } from './placeRepository';
 import {
   filterPlacesForSelection,
   placesToGeoJSON,
@@ -177,5 +179,50 @@ describe('findNearbyPlaces & 500-point stress test', () => {
     }
     expect(geojson.features).toHaveLength(500);
     expect(elapsedMs).toBeLessThan(100);
+  });
+});
+
+describe('Telegram alert formatter & admin bootstrap roles', () => {
+  it('formats Telegram message cleanly for pending submissions and normalizes admin emails', () => {
+    const leLoiSeg = segCollection.features.find(
+      (f) => f.properties.nn === 'le loi',
+    )!;
+    const pt = leLoiSeg.geometry.coordinates[0];
+    const sample = buildQuickPlaceRecord(
+      {
+        id: 'tg-1',
+        cityId: 'hue',
+        name: 'Chè Hẻm Huế',
+        category: 'specialty',
+        lat: pt[1],
+        lng: pt[0],
+        addressText: '17 Hùng Vương',
+        priceRange: '15k',
+        openingHours: '',
+        shortDesc: '',
+        photos: [],
+        sourceMode: 'gps',
+        gpsAccuracyM: 18,
+        createdByName: 'Khách Huế',
+      },
+      segCollection.features,
+      index,
+    );
+
+    const textPending = formatTelegramAlertText({
+      eventType: 'pending_submission',
+      place: sample,
+      gpsAccuracyM: 18,
+    });
+    expect(textPending).toContain('CHỜ DUYỆT');
+    expect(textPending).toContain('Chè Hẻm Huế');
+    expect(textPending).toContain('Khách Huế');
+    expect(textPending).toContain('±18 m');
+
+    expect(normalizeAdminEmail('  AnhKhoa250725@GMAIL.COM ')).toBe(
+      'anhkhoa250725@gmail.com',
+    );
+    expect(BOOTSTRAP_ADMIN_EMAILS).toContain('anhkhoa250725@gmail.com');
+    expect(BOOTSTRAP_ADMIN_EMAILS).toContain('biasol@gmail.com');
   });
 });
